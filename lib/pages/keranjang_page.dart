@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../models/product.dart';
+import '../main.dart' show TokoPage;
 import 'varian_produk.dart';
 import 'lacak_pesanan_page.dart';
 import 'riwayat_pesanan_page.dart';
@@ -1171,7 +1172,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     Navigator.pushAndRemoveUntil(
       context,
       MaterialPageRoute(builder: (_) => PesananBerhasilPage(pesanan: pesanan)),
-      (route) => route.isFirst,
+      (route) => route.settings.name == '/toko' || route.isFirst,
     );
   }
 
@@ -2394,9 +2395,15 @@ class PesananBerhasilPage extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton(
-                            onPressed: () =>
-                                Navigator.popUntil(context, (r) => r.isFirst),
-                            child: const Text('Kembali ke Beranda'),
+                            onPressed: () => Navigator.pushAndRemoveUntil(
+                              context,
+                              MaterialPageRoute(
+                                settings: const RouteSettings(name: '/toko'),
+                                builder: (_) => const TokoPage(),
+                              ),
+                              (r) => r.isFirst,
+                            ),
+                            child: const Text('Kembali ke Katalog'),
                           ),
                         ),
                       ],

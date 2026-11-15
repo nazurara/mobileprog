@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import '../main.dart' show TokoPage;
 
 import 'keranjang_page.dart';
 import '../widgets/hover_besar.dart';
@@ -405,7 +406,7 @@ class _LacakPesananPageState extends State<LacakPesananPage>
     );
   }
 
-  // ----- Tombol bawah: ke riwayat + ke beranda -----
+  // ----- Tombol bawah: ke riwayat + ke katalog -----
   Widget _barBawah() {
     const gayaTeks = TextStyle(fontSize: 15, fontWeight: FontWeight.bold);
 
@@ -445,10 +446,16 @@ class _LacakPesananPageState extends State<LacakPesananPage>
               child: HoverBesar(
                 skala: 1.04,
                 child: FilledButton.icon(
-                  onPressed: () =>
-                      Navigator.popUntil(context, (r) => r.isFirst),
+                  onPressed: () => Navigator.pushAndRemoveUntil(
+                    context,
+                    MaterialPageRoute(
+                      settings: const RouteSettings(name: '/toko'),
+                      builder: (_) => const TokoPage(),
+                    ),
+                    (r) => r.isFirst,
+                  ),
                   icon: const Icon(Icons.storefront_outlined),
-                  label: const Text('Beranda'),
+                  label: const Text('Katalog'),
                   style: FilledButton.styleFrom(
                     minimumSize: const Size.fromHeight(52),
                     shape: const StadiumBorder(),

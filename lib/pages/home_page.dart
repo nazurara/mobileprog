@@ -176,21 +176,12 @@ class _HomePageState extends State<HomePage> {
               label: 'About Us',
               onTap: () => _scrollToSection(_keyAbout),
             ),
-            // Katalog sekarang halaman sendiri, jadi menu ini pindah halaman.
-            _NavLink(
-              label: 'Products',
-              onTap: () => widget.onBukaToko(context),
-            ),
             _NavLink(
               label: 'Location',
               onTap: () => _scrollToSection(_keyLocation),
             ),
             const Spacer(),
           ],
-          const _TombolRiwayat(),
-          const SizedBox(width: 4),
-          const ThemeKeranjangNavbar(),
-          const SizedBox(width: 14),
           HoverBesar(
             child: FilledButton(
               onPressed: () {
@@ -505,13 +496,13 @@ class _KatalogPageState extends State<KatalogPage> {
                   vertical: 6,
                 ),
                 decoration: BoxDecoration(
-                  color: _warnaEmasMuda,
+                  color: _warnaMarun,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
                   'KATALOG EKSKLUSIF',
                   style: TextStyle(
-                    color: _warnaMarun,
+                    color: Colors.white,
                     fontWeight: FontWeight.w800,
                     fontSize: 12,
                     letterSpacing: 1.2,
@@ -524,7 +515,7 @@ class _KatalogPageState extends State<KatalogPage> {
                 textAlign: TextAlign.center,
                 style: tema.textTheme.headlineMedium?.copyWith(
                   fontWeight: FontWeight.w900,
-                  color: _warnaMarunTua,
+                  color: _warnaMarun,
                   fontSize: 34,
                 ),
               ),

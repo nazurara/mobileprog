@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import '../main.dart' show TokoPage;
 
 import '../widgets/hover_besar.dart';
 import 'keranjang_page.dart';
@@ -231,9 +232,16 @@ class _PesananSayaPageState extends State<PesananSayaPage> {
         child: HoverBesar(
           skala: 1.03,
           child: FilledButton.icon(
-            onPressed: () => Navigator.popUntil(context, (r) => r.isFirst),
+            onPressed: () => Navigator.pushAndRemoveUntil(
+                context,
+                MaterialPageRoute(
+                  settings: const RouteSettings(name: '/toko'),
+                  builder: (_) => const TokoPage(),
+                ),
+                (r) => r.isFirst,
+              ),
             icon: const Icon(Icons.storefront_outlined),
-            label: const Text('Kembali ke Beranda'),
+            label: const Text('Kembali ke Katalog'),
             style: FilledButton.styleFrom(
               minimumSize: const Size.fromHeight(52),
               shape: const StadiumBorder(),

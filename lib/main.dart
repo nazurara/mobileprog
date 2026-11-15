@@ -148,7 +148,10 @@ class LapakKuApp extends StatelessWidget {
         // Nanti di sinilah layar pilihan Masuk / Daftar / Tamu bisa disisipkan.
         onBukaToko: (context) => Navigator.push(
           context,
-          MaterialPageRoute(builder: (_) => const TokoPage()),
+          MaterialPageRoute(
+            settings: const RouteSettings(name: '/toko'),
+            builder: (_) => const TokoPage(),
+          ),
         ),
       ),
     );
