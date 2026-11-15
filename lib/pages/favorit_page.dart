@@ -13,7 +13,10 @@ import 'keranjang_page.dart';
 // =====================================================================
 
 class FavoritPage extends StatelessWidget {
-  const FavoritPage({super.key});
+  /// true = dipakai sebagai tab di menu bawah (tanpa tombol kembali).
+  final bool sebagaiTab;
+
+  const FavoritPage({super.key, this.sebagaiTab = false});
 
   @override
   Widget build(BuildContext context) {
@@ -22,7 +25,7 @@ class FavoritPage extends StatelessWidget {
       backgroundColor: const Color(0xFFE9E2DC),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: const BoxConstraints(maxWidth: 600),
           child: Material(
             color: const Color(0xFFF7F2EE),
             child: ListenableBuilder(
@@ -51,7 +54,7 @@ class FavoritPage extends StatelessWidget {
                         ],
                       ),
                     ),
-                    _barBawah(context),
+                    if (!sebagaiTab) _barBawah(context),
                   ],
                 );
               },
@@ -201,7 +204,9 @@ class _KartuFavorit extends StatelessWidget {
       ..showSnackBar(
         SnackBar(
           content: Text('${produk.nama} dihapus dari favorit'),
-          duration: const Duration(seconds: 4),
+          duration: const Duration(seconds: 2),
+          // Tanpa ini, notifikasi yang punya tombol tidak hilang sendiri.
+          persist: false,
           action: SnackBarAction(
             label: 'BATAL',
             onPressed: () => FavoritModel.instance.tambah(produk.id),

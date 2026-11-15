@@ -12,6 +12,18 @@ import 'hover_besar.dart';
 const Color _warnaBintang = Color(0xFFD4AF37);
 const Color _emasMuda = Color(0xFFF3E2B3);
 
+/// Bintang >= angka ini dianggap POSITIF, di bawahnya NEGATIF.
+/// Dipakai untuk filter Positif/Negatif dan label di tiap ulasan.
+const int _batasPositif = 4;
+
+bool _adalahPositif(int bintang) => bintang >= _batasPositif;
+
+String _teksSentimen(int bintang) =>
+    _adalahPositif(bintang) ? 'Positif' : 'Negatif';
+
+Color _warnaSentimen(int bintang) =>
+    _adalahPositif(bintang) ? Colors.green.shade700 : Colors.red.shade700;
+
 String _koma(double n) => n.toStringAsFixed(1).replaceAll('.', ',');
 
 String _ribu(int n) => n >= 1000 ? '${_koma(n / 1000)} rb' : '$n';
@@ -22,18 +34,6 @@ String _tglPendek(DateTime d) {
     'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
   ];
   return '${d.day} ${bulan[d.month - 1]} ${d.year}';
-}
-
-String _teksSentimen(int bintang) {
-  if (bintang >= 4) return 'Positif';
-  if (bintang == 3) return 'Netral';
-  return 'Negatif';
-}
-
-Color _warnaSentimen(int bintang) {
-  if (bintang >= 4) return Colors.green.shade700;
-  if (bintang == 3) return Colors.orange.shade800;
-  return Colors.red.shade700;
 }
 
 /// Jumlah terjual = angka awal + barang di pesanan yang tidak dibatalkan.
@@ -138,21 +138,35 @@ class UlasanProduk extends StatefulWidget {
 }
 
 class _UlasanProdukState extends State<UlasanProduk> {
-  static const _filterLabel = ['Semua', 'Positif', 'Netral', 'Negatif'];
-  int _filter = 0;
-  bool _semua = false;
+  // Nilai filter: 1..5 = bintang tertentu, sisanya jenis ulasan.
+  static const int _fSemua = 0;
+  static const int _fPositif = -1;
+  static const int _fNegatif = -2;
+
+  int _filter = _fSemua;
+  bool _lihatSemua = false;
 
   bool _cocok(Ulasan u) {
-    switch (_filter) {
-      case 1:
-        return u.bintang >= 4;
-      case 2:
-        return u.bintang == 3;
-      case 3:
-        return u.bintang <= 2;
-      default:
-        return true;
+    if (_filter == _fPositif) return _adalahPositif(u.bintang);
+    if (_filter == _fNegatif) return !_adalahPositif(u.bintang);
+    if (_filter >= 1) return u.bintang == _filter;
+    return true;
+  }
+
+  void _pilih(int nilai) {
+    setState(() {
+      _filter = nilai;
+      _lihatSemua = false;
+    });
+  }
+
+  String _teksKosong() {
+    if (_filter >= 1) {
+      return 'Belum ada ulasan bintang $_filter dengan komentar';
     }
+    if (_filter == _fPositif) return 'Belum ada ulasan positif dengan komentar';
+    if (_filter == _fNegatif) return 'Belum ada ulasan negatif dengan komentar';
+    return 'Belum ada ulasan';
   }
 
   @override
@@ -167,8 +181,9 @@ class _UlasanProdukState extends State<UlasanProduk> {
         final jumlah = m.jumlah(id);
         final rata = m.rata(id);
         final d = m.distribusi(id);
+
         final terfilter = m.daftar(id).where(_cocok).toList();
-        final tampil = _semua ? terfilter : terfilter.take(5).toList();
+        final tampil = _lihatSemua ? terfilter : terfilter.take(5).toList();
 
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -270,32 +285,84 @@ class _UlasanProdukState extends State<UlasanProduk> {
             ),
             const SizedBox(height: 16),
 
-            // ----- Filter -----
+            // ----- Filter jenis: Semua / Positif / Negatif -----
             Wrap(
               spacing: 8,
               runSpacing: 4,
               children: [
-                for (var i = 0; i < _filterLabel.length; i++)
+                ChoiceChip(
+                  label: const Text('Semua'),
+                  selected: _filter == _fSemua,
+                  showCheckmark: false,
+                  onSelected: (_) => _pilih(_fSemua),
+                ),
+                ChoiceChip(
+                  avatar: Icon(
+                    Icons.thumb_up_alt_outlined,
+                    size: 16,
+                    color: Colors.green.shade700,
+                  ),
+                  label: const Text('Positif'),
+                  selected: _filter == _fPositif,
+                  showCheckmark: false,
+                  onSelected: (_) => _pilih(_fPositif),
+                ),
+                ChoiceChip(
+                  avatar: Icon(
+                    Icons.thumb_down_alt_outlined,
+                    size: 16,
+                    color: Colors.red.shade700,
+                  ),
+                  label: const Text('Negatif'),
+                  selected: _filter == _fNegatif,
+                  showCheckmark: false,
+                  onSelected: (_) => _pilih(_fNegatif),
+                ),
+              ],
+            ),
+            const SizedBox(height: 6),
+
+            // ----- Filter bintang: 5 / 4 / 3 / 2 / 1 -----
+            Wrap(
+              spacing: 8,
+              runSpacing: 4,
+              children: [
+                for (var s = 5; s >= 1; s--)
                   ChoiceChip(
-                    label: Text(_filterLabel[i]),
-                    selected: _filter == i,
-                    onSelected: (_) => setState(() {
-                      _filter = i;
-                      _semua = false;
-                    }),
+                    label: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text('$s'),
+                        const SizedBox(width: 3),
+                        const Icon(
+                          Icons.star_rounded,
+                          size: 15,
+                          color: _warnaBintang,
+                        ),
+                      ],
+                    ),
+                    selected: _filter == s,
+                    showCheckmark: false,
+                    onSelected: (_) => _pilih(s),
                   ),
               ],
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: 14),
+
+            Text(
+              'Ulasan dengan komentar · ${terfilter.length}',
+              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            ),
+            const SizedBox(height: 8),
 
             // ----- Daftar ulasan (positif ke negatif) -----
             if (tampil.isEmpty)
-              const Padding(
-                padding: EdgeInsets.symmetric(vertical: 20),
+              Padding(
+                padding: const EdgeInsets.symmetric(vertical: 20),
                 child: Center(
                   child: Text(
-                    'Belum ada ulasan di kategori ini',
-                    style: TextStyle(color: Colors.black54),
+                    _teksKosong(),
+                    style: const TextStyle(color: Colors.black54),
                   ),
                 ),
               )
@@ -305,9 +372,9 @@ class _UlasanProdukState extends State<UlasanProduk> {
             if (terfilter.length > 5)
               Center(
                 child: TextButton(
-                  onPressed: () => setState(() => _semua = !_semua),
+                  onPressed: () => setState(() => _lihatSemua = !_lihatSemua),
                   child: Text(
-                    _semua
+                    _lihatSemua
                         ? 'Tampilkan lebih sedikit'
                         : 'Lihat semua ulasan (${terfilter.length})',
                   ),
@@ -394,9 +461,7 @@ class _KartuUlasan extends StatelessWidget {
                       ],
                     ),
                     Text(
-                      u.varian == null
-                          ? _tglPendek(u.waktu)
-                          : '${_tglPendek(u.waktu)} · ${u.varian}',
+                      _tglPendek(u.waktu),
                       style: const TextStyle(
                         fontSize: 11,
                         color: Colors.black45,
@@ -423,9 +488,48 @@ class _KartuUlasan extends StatelessWidget {
             ],
           ),
           const SizedBox(height: 8),
-          BarisBintang(nilai: u.bintang.toDouble(), ukuran: 16),
+
+          // Bintang + varian yang dibeli pengulas
+          Wrap(
+            spacing: 10,
+            runSpacing: 6,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            children: [
+              BarisBintang(nilai: u.bintang.toDouble(), ukuran: 16),
+              if (u.varian != null)
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: _emasMuda.withValues(alpha: 0.5),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.shopping_bag_outlined,
+                        size: 13,
+                        color: tema.colorScheme.primary,
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        'Varian: ${u.varian}',
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: tema.colorScheme.primary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+            ],
+          ),
           if (u.komentar.isNotEmpty) ...[
-            const SizedBox(height: 6),
+            const SizedBox(height: 8),
             Text(u.komentar, style: const TextStyle(height: 1.4)),
           ],
         ],
@@ -598,7 +702,7 @@ class _FormUlasanState extends State<_FormUlasan> {
                         style: const TextStyle(fontWeight: FontWeight.w700),
                       ),
                       Text(
-                        widget.item.varian.label,
+                        'Varian: ${widget.item.varian.label}',
                         style: const TextStyle(
                           fontSize: 12,
                           color: Colors.black54,

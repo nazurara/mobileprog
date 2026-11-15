@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 
 import 'dummy_data.dart';
 
+import '../pages/varian_produk.dart';
+
 // =====================================================================
 //  DATA ULASAN & RATING PRODUK
 //  Angka awal (sebaran bintang, jumlah terjual) dan ulasan contoh adalah
@@ -81,105 +83,417 @@ class _Contoh {
 
 const Map<String, List<_Contoh>> _contohPerKategori = {
   'Keripik & Kerupuk': [
-    _Contoh('Nadia R.', 5, 'Renyah banget, bumbunya pas dan tidak berminyak. Sekali buka habis sendirian!'),
-    _Contoh('Budi S.', 5, 'Kemasannya tebal dan rapi, kerupuknya tidak ada yang remuk.'),
-    _Contoh('Rina M.', 5, 'Rasa khas Bukittinggi, mirip yang dibeli langsung di sana. Mantap!'),
-    _Contoh('Dedi K.', 5, 'Gurih dan renyahnya tahan lama, cocok buat teman ngopi.'),
-    _Contoh('Sari W.', 4, 'Enak dan renyah, hanya saja ada beberapa keping yang pecah.'),
-    _Contoh('Andre P.', 4, 'Rasa sesuai harapan, bumbunya agak kurang pedas menurut saya.'),
-    _Contoh('Mega L.', 4, 'Porsinya pas dan harganya wajar. Kemasan bisa lebih kedap udara.'),
-    _Contoh('Hendra T.', 3, 'Lumayan, tapi sedikit melempem saat sampai di tempat saya.'),
-    _Contoh('Wulan A.', 3, 'Rasanya biasa saja, kurang istimewa dibanding langganan saya.'),
-    _Contoh('Fajar N.', 2, 'Banyak yang hancur jadi remahan, mungkin kurang aman saat pengiriman.'),
-    _Contoh('Lisa H.', 2, 'Terlalu asin dan kemasannya sudah agak lembap waktu dibuka.'),
-    _Contoh('Irfan G.', 1, 'Kecewa, kerupuknya alot dan tidak renyah sama sekali.'),
+    _Contoh(
+      'Nadia R.',
+      5,
+      'Renyah banget, bumbunya pas dan tidak berminyak. Sekali buka habis sendirian!',
+    ),
+    _Contoh(
+      'Budi S.',
+      5,
+      'Kemasannya tebal dan rapi, kerupuknya tidak ada yang remuk.',
+    ),
+    _Contoh(
+      'Rina M.',
+      5,
+      'Rasa khas Bukittinggi, mirip yang dibeli langsung di sana. Mantap!',
+    ),
+    _Contoh(
+      'Dedi K.',
+      5,
+      'Gurih dan renyahnya tahan lama, cocok buat teman ngopi.',
+    ),
+    _Contoh(
+      'Sari W.',
+      4,
+      'Enak dan renyah, hanya saja ada beberapa keping yang pecah.',
+    ),
+    _Contoh(
+      'Andre P.',
+      4,
+      'Rasa sesuai harapan, bumbunya agak kurang pedas menurut saya.',
+    ),
+    _Contoh(
+      'Mega L.',
+      4,
+      'Porsinya pas dan harganya wajar. Kemasan bisa lebih kedap udara.',
+    ),
+    _Contoh(
+      'Hendra T.',
+      3,
+      'Lumayan, tapi sedikit melempem saat sampai di tempat saya.',
+    ),
+    _Contoh(
+      'Wulan A.',
+      3,
+      'Rasanya biasa saja, kurang istimewa dibanding langganan saya.',
+    ),
+    _Contoh(
+      'Fajar N.',
+      2,
+      'Banyak yang hancur jadi remahan, mungkin kurang aman saat pengiriman.',
+    ),
+    _Contoh(
+      'Lisa H.',
+      2,
+      'Terlalu asin dan kemasannya sudah agak lembap waktu dibuka.',
+    ),
+    _Contoh(
+      'Irfan G.',
+      1,
+      'Kecewa, kerupuknya alot dan tidak renyah sama sekali.',
+    ),
   ],
   'Lauk Kemasan': [
-    _Contoh('Nadia R.', 5, 'Dagingnya empuk dan bumbunya meresap sampai ke dalam. Rasanya seperti buatan ibu di kampung!'),
-    _Contoh('Budi S.', 5, 'Hitam pekat dan wangi rempah. Awet dan praktis dibawa ke perantauan.'),
-    _Contoh('Rina M.', 5, 'Kemasan vakum rapi dan tidak bocor sama sekali. Cocok buat oleh-oleh Lebaran.'),
-    _Contoh('Dedi K.', 5, 'Pedasnya pas dan gurihnya terasa. Nasi satu piring cepat habis.'),
-    _Contoh('Sari W.', 4, 'Enak dan empuk, hanya saja ukurannya sedikit lebih kecil dari bayangan saya.'),
-    _Contoh('Andre P.', 4, 'Bumbunya mantap, tapi menurut saya agak terlalu berminyak.'),
-    _Contoh('Mega L.', 4, 'Rasa autentik, pengiriman aman. Kemasan bisa ditambah bubble wrap.'),
-    _Contoh('Hendra T.', 3, 'Lumayan enak, tapi dagingnya kurang empuk dibanding yang biasa saya beli.'),
-    _Contoh('Wulan A.', 3, 'Rasa oke, tapi harga agak mahal untuk porsi segini.'),
-    _Contoh('Fajar N.', 2, 'Kemasan penyok waktu sampai, untung isinya masih aman.'),
-    _Contoh('Lisa H.', 2, 'Terlalu pedas untuk selera keluarga kami dan dagingnya agak alot.'),
-    _Contoh('Irfan G.', 1, 'Kecewa, rasanya hambar dan tidak seperti yang saya harapkan.'),
+    _Contoh(
+      'Nadia R.',
+      5,
+      'Dagingnya empuk dan bumbunya meresap sampai ke dalam. Rasanya seperti buatan ibu di kampung!',
+    ),
+    _Contoh(
+      'Budi S.',
+      5,
+      'Hitam pekat dan wangi rempah. Awet dan praktis dibawa ke perantauan.',
+    ),
+    _Contoh(
+      'Rina M.',
+      5,
+      'Kemasan vakum rapi dan tidak bocor sama sekali. Cocok buat oleh-oleh Lebaran.',
+    ),
+    _Contoh(
+      'Dedi K.',
+      5,
+      'Pedasnya pas dan gurihnya terasa. Nasi satu piring cepat habis.',
+    ),
+    _Contoh(
+      'Sari W.',
+      4,
+      'Enak dan empuk, hanya saja ukurannya sedikit lebih kecil dari bayangan saya.',
+    ),
+    _Contoh(
+      'Andre P.',
+      4,
+      'Bumbunya mantap, tapi menurut saya agak terlalu berminyak.',
+    ),
+    _Contoh(
+      'Mega L.',
+      4,
+      'Rasa autentik, pengiriman aman. Kemasan bisa ditambah bubble wrap.',
+    ),
+    _Contoh(
+      'Hendra T.',
+      3,
+      'Lumayan enak, tapi dagingnya kurang empuk dibanding yang biasa saya beli.',
+    ),
+    _Contoh(
+      'Wulan A.',
+      3,
+      'Rasa oke, tapi harga agak mahal untuk porsi segini.',
+    ),
+    _Contoh(
+      'Fajar N.',
+      2,
+      'Kemasan penyok waktu sampai, untung isinya masih aman.',
+    ),
+    _Contoh(
+      'Lisa H.',
+      2,
+      'Terlalu pedas untuk selera keluarga kami dan dagingnya agak alot.',
+    ),
+    _Contoh(
+      'Irfan G.',
+      1,
+      'Kecewa, rasanya hambar dan tidak seperti yang saya harapkan.',
+    ),
   ],
   'Kue & Camilan': [
-    _Contoh('Nadia R.', 5, 'Lembut dan manisnya pas, anak-anak langsung rebutan!'),
+    _Contoh(
+      'Nadia R.',
+      5,
+      'Lembut dan manisnya pas, anak-anak langsung rebutan!',
+    ),
     _Contoh('Budi S.', 5, 'Masih segar walau dikirim jauh. Kemasannya rapi.'),
-    _Contoh('Rina M.', 5, 'Camilan khas yang bikin kangen kampung. Cocok buat teman teh sore.'),
-    _Contoh('Dedi K.', 5, 'Enak dan tidak bikin enek. Sudah beli ulang dua kali.'),
-    _Contoh('Sari W.', 4, 'Enak, tapi sebagian agak gepeng karena tertindih di dalam kardus.'),
-    _Contoh('Andre P.', 4, 'Rasa sesuai harapan dan isinya banyak. Sayang kemasannya kurang cantik untuk kado.'),
-    _Contoh('Mega L.', 4, 'Teksturnya bagus dan tidak terlalu manis. Pengirimannya sedikit lambat.'),
-    _Contoh('Hendra T.', 3, 'Lumayan, tapi kurang terasa khasnya dibanding beli langsung di Sumbar.'),
-    _Contoh('Wulan A.', 3, 'Rasanya biasa saja dan agak keras di beberapa bagian.'),
-    _Contoh('Fajar N.', 2, 'Beberapa buah sudah remuk waktu sampai, kemasan kurang kokoh.'),
-    _Contoh('Lisa H.', 2, 'Terlalu manis untuk selera saya dan teksturnya agak kering.'),
-    _Contoh('Irfan G.', 1, 'Kecewa, kuenya keras dan tidak seenak yang digambarkan.'),
+    _Contoh(
+      'Rina M.',
+      5,
+      'Camilan khas yang bikin kangen kampung. Cocok buat teman teh sore.',
+    ),
+    _Contoh(
+      'Dedi K.',
+      5,
+      'Enak dan tidak bikin enek. Sudah beli ulang dua kali.',
+    ),
+    _Contoh(
+      'Sari W.',
+      4,
+      'Enak, tapi sebagian agak gepeng karena tertindih di dalam kardus.',
+    ),
+    _Contoh(
+      'Andre P.',
+      4,
+      'Rasa sesuai harapan dan isinya banyak. Sayang kemasannya kurang cantik untuk kado.',
+    ),
+    _Contoh(
+      'Mega L.',
+      4,
+      'Teksturnya bagus dan tidak terlalu manis. Pengirimannya sedikit lambat.',
+    ),
+    _Contoh(
+      'Hendra T.',
+      3,
+      'Lumayan, tapi kurang terasa khasnya dibanding beli langsung di Sumbar.',
+    ),
+    _Contoh(
+      'Wulan A.',
+      3,
+      'Rasanya biasa saja dan agak keras di beberapa bagian.',
+    ),
+    _Contoh(
+      'Fajar N.',
+      2,
+      'Beberapa buah sudah remuk waktu sampai, kemasan kurang kokoh.',
+    ),
+    _Contoh(
+      'Lisa H.',
+      2,
+      'Terlalu manis untuk selera saya dan teksturnya agak kering.',
+    ),
+    _Contoh(
+      'Irfan G.',
+      1,
+      'Kecewa, kuenya keras dan tidak seenak yang digambarkan.',
+    ),
   ],
   'Minuman': [
-    _Contoh('Nadia R.', 5, 'Aromanya hangat, rempahnya terasa pas. Enak diminum saat hujan!'),
-    _Contoh('Budi S.', 5, 'Kawa daun asli, wangi daun kopi dan rempahnya kuat.'),
-    _Contoh('Rina M.', 5, 'Minuman khas kampung yang bikin rindu. Kemasan rapat dan wangi.'),
-    _Contoh('Dedi K.', 5, 'Praktis diseduh dan rasanya nikmat. Cocok untuk oleh-oleh orang tua.'),
-    _Contoh('Sari W.', 4, 'Enak dan menghangatkan, tapi menurut saya kurang manis kalau tanpa gula.'),
-    _Contoh('Andre P.', 4, 'Aromanya bagus, hanya takaran seduhnya perlu dicoba beberapa kali.'),
-    _Contoh('Mega L.', 4, 'Rasa sesuai harapan. Kemasan zip-nya membantu supaya tetap wangi.'),
-    _Contoh('Hendra T.', 3, 'Lumayan, tapi rasanya cukup asing buat saya yang biasa minum kopi.'),
-    _Contoh('Wulan A.', 3, 'Wanginya enak, tapi rasanya terlalu ringan dan agak hambar.'),
-    _Contoh('Fajar N.', 2, 'Kemasannya sobek sedikit sehingga ada daun yang tumpah di dalam kardus.'),
-    _Contoh('Lisa H.', 2, 'Rasa rempahnya terlalu kuat, kurang cocok untuk saya.'),
-    _Contoh('Irfan G.', 1, 'Kecewa, saya kira ini kopi biasa. Ternyata rasanya sangat berbeda dan tidak cocok untuk saya.'),
+    _Contoh(
+      'Nadia R.',
+      5,
+      'Aromanya hangat, rempahnya terasa pas. Enak diminum saat hujan!',
+    ),
+    _Contoh(
+      'Budi S.',
+      5,
+      'Kawa daun asli, wangi daun kopi dan rempahnya kuat.',
+    ),
+    _Contoh(
+      'Rina M.',
+      5,
+      'Minuman khas kampung yang bikin rindu. Kemasan rapat dan wangi.',
+    ),
+    _Contoh(
+      'Dedi K.',
+      5,
+      'Praktis diseduh dan rasanya nikmat. Cocok untuk oleh-oleh orang tua.',
+    ),
+    _Contoh(
+      'Sari W.',
+      4,
+      'Enak dan menghangatkan, tapi menurut saya kurang manis kalau tanpa gula.',
+    ),
+    _Contoh(
+      'Andre P.',
+      4,
+      'Aromanya bagus, hanya takaran seduhnya perlu dicoba beberapa kali.',
+    ),
+    _Contoh(
+      'Mega L.',
+      4,
+      'Rasa sesuai harapan. Kemasan zip-nya membantu supaya tetap wangi.',
+    ),
+    _Contoh(
+      'Hendra T.',
+      3,
+      'Lumayan, tapi rasanya cukup asing buat saya yang biasa minum kopi.',
+    ),
+    _Contoh(
+      'Wulan A.',
+      3,
+      'Wanginya enak, tapi rasanya terlalu ringan dan agak hambar.',
+    ),
+    _Contoh(
+      'Fajar N.',
+      2,
+      'Kemasannya sobek sedikit sehingga ada daun yang tumpah di dalam kardus.',
+    ),
+    _Contoh(
+      'Lisa H.',
+      2,
+      'Rasa rempahnya terlalu kuat, kurang cocok untuk saya.',
+    ),
+    _Contoh(
+      'Irfan G.',
+      1,
+      'Kecewa, saya kira ini kopi biasa. Ternyata rasanya sangat berbeda dan tidak cocok untuk saya.',
+    ),
   ],
   'Kerajinan': [
-    _Contoh('Nadia R.', 5, 'Tenunannya halus dan rapi, hasilnya jauh lebih bagus dari foto.'),
-    _Contoh('Budi S.', 5, 'Cocok banget untuk hadiah! Penerimanya senang sekali.'),
-    _Contoh('Rina M.', 5, 'Detailnya cantik dan terasa dikerjakan dengan telaten. Sangat puas.'),
-    _Contoh('Dedi K.', 5, 'Kualitas bagus dan kemasannya aman. Souvenir khas Minang yang berkesan.'),
-    _Contoh('Sari W.', 4, 'Bagus dan sesuai deskripsi, warnanya sedikit berbeda dari foto.'),
-    _Contoh('Andre P.', 4, 'Pengerjaannya rapi, hanya saja pengirimannya agak lama.'),
-    _Contoh('Mega L.', 4, 'Cantik dan ringan. Akan lebih bagus kalau ada pilihan kemasan kado.'),
-    _Contoh('Hendra T.', 3, 'Lumayan untuk harganya, tapi finishing-nya kurang halus.'),
-    _Contoh('Wulan A.', 3, 'Bentuknya bagus, tapi ukurannya lebih kecil dari yang saya bayangkan.'),
-    _Contoh('Fajar N.', 2, 'Ada bagian yang agak longgar dan warnanya sedikit luntur.'),
-    _Contoh('Lisa H.', 2, 'Pengiriman terlambat, dan kemasannya tidak ada pelindung tambahan.'),
-    _Contoh('Irfan G.', 1, 'Kecewa, kualitasnya tidak sebanding dengan harganya.'),
+    _Contoh(
+      'Nadia R.',
+      5,
+      'Tenunannya halus dan rapi, hasilnya jauh lebih bagus dari foto.',
+    ),
+    _Contoh(
+      'Budi S.',
+      5,
+      'Cocok banget untuk hadiah! Penerimanya senang sekali.',
+    ),
+    _Contoh(
+      'Rina M.',
+      5,
+      'Detailnya cantik dan terasa dikerjakan dengan telaten. Sangat puas.',
+    ),
+    _Contoh(
+      'Dedi K.',
+      5,
+      'Kualitas bagus dan kemasannya aman. Souvenir khas Minang yang berkesan.',
+    ),
+    _Contoh(
+      'Sari W.',
+      4,
+      'Bagus dan sesuai deskripsi, warnanya sedikit berbeda dari foto.',
+    ),
+    _Contoh(
+      'Andre P.',
+      4,
+      'Pengerjaannya rapi, hanya saja pengirimannya agak lama.',
+    ),
+    _Contoh(
+      'Mega L.',
+      4,
+      'Cantik dan ringan. Akan lebih bagus kalau ada pilihan kemasan kado.',
+    ),
+    _Contoh(
+      'Hendra T.',
+      3,
+      'Lumayan untuk harganya, tapi finishing-nya kurang halus.',
+    ),
+    _Contoh(
+      'Wulan A.',
+      3,
+      'Bentuknya bagus, tapi ukurannya lebih kecil dari yang saya bayangkan.',
+    ),
+    _Contoh(
+      'Fajar N.',
+      2,
+      'Ada bagian yang agak longgar dan warnanya sedikit luntur.',
+    ),
+    _Contoh(
+      'Lisa H.',
+      2,
+      'Pengiriman terlambat, dan kemasannya tidak ada pelindung tambahan.',
+    ),
+    _Contoh(
+      'Irfan G.',
+      1,
+      'Kecewa, kualitasnya tidak sebanding dengan harganya.',
+    ),
   ],
   'Hewan': [
     _Contoh('Zahra R.K.', 5, 'Gagah banget Kerbaunya, Langganan saya ini😘'),
-    _Contoh('Nadia R.', 5, 'Gagah dan sehat, tanduknya bagus. Anak-anak senang sekali!'),
-    _Contoh('Budi S.', 5, 'Sesuai deskripsi, jinak dan mudah diajak jalan. Pengirimannya profesional.'),
-    _Contoh('Rina M.', 5, 'Kerbau Minang asli, badannya kekar. Cocok untuk acara adat keluarga.'),
-    _Contoh('Dedi K.', 5, 'Penjual ramah dan kerbaunya benar-benar bisa diajak main kalau bosan. Mantap!'),
-    _Contoh('Sari W.', 4, 'Bagus dan sehat, hanya saja sampainya lebih lama dari estimasi.'),
-    _Contoh('Andre P.', 4, 'Kondisinya prima, tapi ukurannya sedikit di bawah perkiraan saya.'),
-    _Contoh('Mega L.', 4, 'Sehat dan jinak. Proses serah terimanya perlu dijelaskan lebih rinci.'),
-    _Contoh('Hendra T.', 3, 'Lumayan, tapi ternyata butuh banyak makan. Saya belum siap.'),
-    _Contoh('Wulan A.', 3, 'Bagus, tapi ternyata terlalu besar untuk halaman rumah saya.'),
-    _Contoh('Fajar N.', 2, 'Ongkos kirimnya mahal sekali, hampir seperti beli satu kerbau lagi.'),
-    _Contoh('Lisa H.', 2, 'Terlambat tiba dan tampak lelah setelah perjalanan jauh.'),
-    _Contoh('Irfan G.', 1, 'Kecewa, ternyata tidak muat masuk garasi. Harusnya ada peringatan ukuran.'),
+    _Contoh(
+      'Nadia R.',
+      5,
+      'Gagah dan sehat, tanduknya bagus. Anak-anak senang sekali!',
+    ),
+    _Contoh(
+      'Budi S.',
+      5,
+      'Sesuai deskripsi, jinak dan mudah diajak jalan. Pengirimannya profesional.',
+    ),
+    _Contoh(
+      'Rina M.',
+      5,
+      'Kerbau Minang asli, badannya kekar. Cocok untuk acara adat keluarga.',
+    ),
+    _Contoh(
+      'Dedi K.',
+      5,
+      'Penjual ramah dan kerbaunya benar-benar bisa diajak main kalau bosan. Mantap!',
+    ),
+    _Contoh(
+      'Sari W.',
+      4,
+      'Bagus dan sehat, hanya saja sampainya lebih lama dari estimasi.',
+    ),
+    _Contoh(
+      'Andre P.',
+      4,
+      'Kondisinya prima, tapi ukurannya sedikit di bawah perkiraan saya.',
+    ),
+    _Contoh(
+      'Mega L.',
+      4,
+      'Sehat dan jinak. Proses serah terimanya perlu dijelaskan lebih rinci.',
+    ),
+    _Contoh(
+      'Hendra T.',
+      3,
+      'Lumayan, tapi ternyata butuh banyak makan. Saya belum siap.',
+    ),
+    _Contoh(
+      'Wulan A.',
+      3,
+      'Bagus, tapi ternyata terlalu besar untuk halaman rumah saya.',
+    ),
+    _Contoh(
+      'Fajar N.',
+      2,
+      'Ongkos kirimnya mahal sekali, hampir seperti beli satu kerbau lagi.',
+    ),
+    _Contoh(
+      'Lisa H.',
+      2,
+      'Terlambat tiba dan tampak lelah setelah perjalanan jauh.',
+    ),
+    _Contoh(
+      'Irfan G.',
+      1,
+      'Kecewa, ternyata tidak muat masuk garasi. Harusnya ada peringatan ukuran.',
+    ),
   ],
 };
 
 /// Dipakai kalau ada produk dengan kategori baru yang belum punya ulasan khusus.
 const List<_Contoh> _contohUmum = [
-  _Contoh('Nadia R.', 5, 'Sesuai deskripsi dan kemasannya rapi. Pasti beli lagi!'),
+  _Contoh(
+    'Nadia R.',
+    5,
+    'Sesuai deskripsi dan kemasannya rapi. Pasti beli lagi!',
+  ),
   _Contoh('Budi S.', 5, 'Kualitasnya bagus. Penjual ramah.'),
-  _Contoh('Rina M.', 5, 'Cocok banget buat oleh-oleh keluarga di perantauan. Terima kasih!'),
-  _Contoh('Dedi K.', 5, 'Pengiriman cepat dan barang dalam kondisi baik. Recommended.'),
+  _Contoh(
+    'Rina M.',
+    5,
+    'Cocok banget buat oleh-oleh keluarga di perantauan. Terima kasih!',
+  ),
+  _Contoh(
+    'Dedi K.',
+    5,
+    'Pengiriman cepat dan barang dalam kondisi baik. Recommended.',
+  ),
   _Contoh('Sari W.', 4, 'Bagus, hanya pengirimannya agak lama dari estimasi.'),
-  _Contoh('Andre P.', 4, 'Kualitas oke, harga sebanding. Kemasan bisa lebih tebal.'),
+  _Contoh(
+    'Andre P.',
+    4,
+    'Kualitas oke, harga sebanding. Kemasan bisa lebih tebal.',
+  ),
   _Contoh('Mega L.', 4, 'Sesuai harapan dan tidak mengecewakan.'),
   _Contoh('Hendra T.', 3, 'Lumayan. Sesuai harga, tapi tidak istimewa.'),
-  _Contoh('Wulan A.', 3, 'Barang sampai dengan baik, namun kurang sesuai ekspektasi saya.'),
-  _Contoh('Fajar N.', 2, 'Kemasan sedikit penyok saat sampai, isinya masih aman.'),
-  _Contoh('Lisa H.', 2, 'Pengiriman terlambat beberapa hari dan tidak ada kabar.'),
+  _Contoh(
+    'Wulan A.',
+    3,
+    'Barang sampai dengan baik, namun kurang sesuai ekspektasi saya.',
+  ),
+  _Contoh(
+    'Fajar N.',
+    2,
+    'Kemasan sedikit penyok saat sampai, isinya masih aman.',
+  ),
+  _Contoh(
+    'Lisa H.',
+    2,
+    'Pengiriman terlambat beberapa hari dan tidak ada kabar.',
+  ),
   _Contoh('Irfan G.', 1, 'Kecewa, barang tidak sesuai ekspektasi.'),
 ];
 
@@ -189,6 +503,18 @@ String _kategoriDari(int id) {
     if (p.id == id) return p.kategori;
   }
   return '';
+}
+
+/// Varian yang "dibeli" pengulas contoh, dipilih bergantian dari varian
+/// yang memang ada di produk itu (lihat varian_produk.dart).
+String? _varianContoh(int id, int urutan) {
+  for (final p in daftarProduk) {
+    if (p.id == id) {
+      final daftar = daftarVarian(p);
+      return daftar[(urutan + id) % daftar.length].label;
+    }
+  }
+  return null;
 }
 
 class UlasanModel extends ChangeNotifier {
@@ -202,16 +528,25 @@ class UlasanModel extends ChangeNotifier {
   /// diambil dari kumpulan ulasan kategori produk itu.
   List<Ulasan> _contoh(int id) {
     final pool = _contohPerKategori[_kategoriDari(id)] ?? _contohUmum;
+
+    // Semua ulasan negatif (indeks 7 sampai 11) selalu ikut, sedangkan dua
+    // ulasan positif (indeks 0 sampai 6) dibuang secara bergantian per produk
+    // supaya isinya tidak sama persis antar produk satu kategori.
+    final buang1 = (id * 3) % 7;
+    final buang2 = (buang1 + 3 + (id % 3)) % 7;
+
     final hasil = <Ulasan>[];
-    for (var i = 0; i < 7; i++) {
-      final c = pool[(id * 5 + i * 5) % pool.length];
+    for (var i = 0; i < pool.length; i++) {
+      if (i == buang1 || i == buang2) continue;
+      final c = pool[i];
       hasil.add(
         Ulasan(
           produkId: id,
           nama: c.nama,
           bintang: c.bintang,
           komentar: c.komentar,
-          waktu: DateTime(2026, 11, 8).subtract(Duration(days: i * 4 + id)),
+          varian: _varianContoh(id, i),
+          waktu: DateTime(2026, 11, 8).subtract(Duration(days: i * 3 + id)),
         ),
       );
     }

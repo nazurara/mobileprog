@@ -2,6 +2,8 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 
+import 'data/favorit_data.dart';
+import 'pages/favorit_page.dart';
 import 'pages/home_page.dart';
 import 'pages/profil_page.dart';
 
@@ -106,7 +108,7 @@ class LapakKuApp extends StatelessWidget {
           side: BorderSide(color: Color(0x66B8860B)),
         ),
 
-        // Badge angka (keranjang, riwayat) berwarna emas.
+        // Badge angka (keranjang, riwayat, favorit) berwarna emas.
         badgeTheme: const BadgeThemeData(
           backgroundColor: warnaEmas,
           textColor: Colors.white,
@@ -145,7 +147,8 @@ class LapakKuApp extends StatelessWidget {
 }
 
 // =====================================================================
-//  NAVIGASI UTAMA: menu bawah berbentuk pil melayang (Beranda, Profil)
+//  NAVIGASI UTAMA: menu bawah berbentuk pil melayang
+//  (Beranda, Favorit, Profil)
 // =====================================================================
 
 class MainNavigation extends StatefulWidget {
@@ -166,6 +169,7 @@ class _MainNavigationState extends State<MainNavigation> {
         index: _tab,
         children: const [
           HomePage(),
+          FavoritPage(sebagaiTab: true),
           ProfilPage(sebagaiTab: true),
         ],
       ),
@@ -195,7 +199,7 @@ class _MenuBawah extends StatelessWidget {
           child: Center(
             heightFactor: 1,
             child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 340),
+              constraints: const BoxConstraints(maxWidth: 380),
               child: Container(
                 padding: const EdgeInsets.all(6),
                 decoration: BoxDecoration(
@@ -210,23 +214,37 @@ class _MenuBawah extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Row(
-                  children: [
-                    _Butir(
-                      ikon: Icons.storefront_outlined,
-                      ikonAktif: Icons.storefront,
-                      label: 'Beranda',
-                      aktif: terpilih == 0,
-                      onTap: () => onPilih(0),
-                    ),
-                    _Butir(
-                      ikon: Icons.person_outline,
-                      ikonAktif: Icons.person,
-                      label: 'Profil',
-                      aktif: terpilih == 1,
-                      onTap: () => onPilih(1),
-                    ),
-                  ],
+                // Angka di ikon Favorit ikut berubah saat favorit bertambah.
+                child: ListenableBuilder(
+                  listenable: FavoritModel.instance,
+                  builder: (context, _) {
+                    return Row(
+                      children: [
+                        _Butir(
+                          ikon: Icons.storefront_outlined,
+                          ikonAktif: Icons.storefront,
+                          label: 'Beranda',
+                          aktif: terpilih == 0,
+                          onTap: () => onPilih(0),
+                        ),
+                        _Butir(
+                          ikon: Icons.favorite_border,
+                          ikonAktif: Icons.favorite,
+                          label: 'Favorit',
+                          aktif: terpilih == 1,
+                          lencana: FavoritModel.instance.jumlah,
+                          onTap: () => onPilih(1),
+                        ),
+                        _Butir(
+                          ikon: Icons.person_outline,
+                          ikonAktif: Icons.person,
+                          label: 'Profil',
+                          aktif: terpilih == 2,
+                          onTap: () => onPilih(2),
+                        ),
+                      ],
+                    );
+                  },
                 ),
               ),
             ),
@@ -243,6 +261,7 @@ class _Butir extends StatelessWidget {
   final IconData ikonAktif;
   final String label;
   final bool aktif;
+  final int lencana;
   final VoidCallback onTap;
 
   const _Butir({
@@ -251,10 +270,20 @@ class _Butir extends StatelessWidget {
     required this.label,
     required this.aktif,
     required this.onTap,
+    this.lencana = 0,
   });
 
   @override
   Widget build(BuildContext context) {
+    Widget gambarIkon = Icon(
+      aktif ? ikonAktif : ikon,
+      size: 22,
+      color: aktif ? warnaMarun : Colors.black54,
+    );
+    if (lencana > 0) {
+      gambarIkon = Badge(label: Text('$lencana'), child: gambarIkon);
+    }
+
     return Expanded(
       child: MouseRegion(
         cursor: SystemMouseCursors.click,
@@ -272,11 +301,7 @@ class _Butir extends StatelessWidget {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(
-                  aktif ? ikonAktif : ikon,
-                  size: 22,
-                  color: aktif ? warnaMarun : Colors.black54,
-                ),
+                gambarIkon,
                 AnimatedSize(
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOut,
