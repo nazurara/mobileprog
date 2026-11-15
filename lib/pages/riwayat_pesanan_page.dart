@@ -11,8 +11,18 @@ import 'lacak_pesanan_page.dart';
 
 String _formatTgl(DateTime d) {
   const bulan = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   String dua(int n) => n.toString().padLeft(2, '0');
   return '${d.day} ${bulan[d.month - 1]} ${d.year}, ${dua(d.hour)}:${dua(d.minute)}';
@@ -559,13 +569,16 @@ class _KartuRiwayat extends StatelessWidget {
                               builder: (_) => LacakPesananPage(pesanan: p),
                             ),
                           ),
-                          icon: const Icon(
-                            Icons.local_shipping_outlined,
+                          icon: Icon(
+                            TrackingModel.instance.tahap(p) == 2
+                                ? Icons.star_outline_rounded
+                                : Icons.local_shipping_outlined,
                             size: 18,
                           ),
-                          label: const Text('Lacak Pesanan'),
-                          style: FilledButton.styleFrom(
-                            shape: const StadiumBorder(),
+                          label: Text(
+                            TrackingModel.instance.tahap(p) == 2
+                                ? 'Beri Ulasan'
+                                : 'Lacak Pesanan',
                           ),
                         ),
                       ),

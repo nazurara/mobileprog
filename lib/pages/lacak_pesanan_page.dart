@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 
 import 'keranjang_page.dart';
 import '../widgets/hover_besar.dart';
+import '../widgets/ulasan_widgets.dart';
 
 // =====================================================================
 //  TRACKING PESANAN OTOMATIS (file terpisah dari keranjang_page.dart)
@@ -144,7 +145,7 @@ class _LacakPesananPageState extends State<LacakPesananPage>
                           _kartuPengiriman(p, tahap),
                           _kartuPerjalanan(p, model, tahap),
                           _kartuAlamat(p),
-                          _kartuProduk(p),
+                          _kartuProduk(p, tahap),
                           const SizedBox(height: 16),
                         ],
                       ),
@@ -271,7 +272,7 @@ class _LacakPesananPageState extends State<LacakPesananPage>
   }
 
   // ----- Produk -----
-  Widget _kartuProduk(Pesanan p) {
+  Widget _kartuProduk(Pesanan p, int tahap) {
     final tema = Theme.of(context);
 
     return _Kartu(
@@ -279,61 +280,96 @@ class _LacakPesananPageState extends State<LacakPesananPage>
       ikon: Icons.shopping_bag_outlined,
       child: Column(
         children: [
+          // Ajakan memberi ulasan, muncul setelah pesanan tiba
+          if (tahap == 2)
+            Container(
+              width: double.infinity,
+              margin: const EdgeInsets.only(bottom: 14),
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: const Color(0xFFF3E2B3).withValues(alpha: 0.5),
+                borderRadius: BorderRadius.circular(12),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.star_rounded, color: Color(0xFFB8860B)),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      'Pesananmu sudah tiba. Bagikan pengalamanmu dengan '
+                      'memberi ulasan!',
+                      style: TextStyle(fontSize: 13),
+                    ),
+                  ),
+                ],
+              ),
+            ),
           for (final b in p.barang)
             Padding(
               padding: const EdgeInsets.only(bottom: 12),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+              child: Column(
                 children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(12),
-                    child: SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: _Gambar(
-                        path: b.produk.gambar,
-                        ikon: b.produk.ikon,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          b.produk.nama,
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(fontWeight: FontWeight.w600),
-                        ),
-                        Text(
-                          b.varian.label,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black54,
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      ClipRRect(
+                        borderRadius: BorderRadius.circular(12),
+                        child: SizedBox(
+                          width: 56,
+                          height: 56,
+                          child: _Gambar(
+                            path: b.produk.gambar,
+                            ikon: b.produk.ikon,
                           ),
                         ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.end,
-                    children: [
-                      Text(
-                        formatRupiah(b.harga),
-                        style: TextStyle(
-                          color: tema.colorScheme.primary,
-                          fontWeight: FontWeight.w600,
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              b.produk.nama,
+                              maxLines: 2,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            Text(
+                              b.varian.label,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                color: Colors.black54,
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      Text(
-                        'x${b.jumlah}',
-                        style: const TextStyle(color: Colors.black54),
+                      const SizedBox(width: 8),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.end,
+                        children: [
+                          Text(
+                            formatRupiah(b.harga),
+                            style: TextStyle(
+                              color: tema.colorScheme.primary,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          Text(
+                            'x${b.jumlah}',
+                            style: const TextStyle(color: Colors.black54),
+                          ),
+                        ],
                       ),
                     ],
                   ),
+                  // Tombol ulasan per produk, hanya setelah pesanan tiba
+                  if (tahap == 2) ...[
+                    const SizedBox(height: 8),
+                    TombolUlasan(pesanan: p, item: b),
+                  ],
                 ],
               ),
             ),

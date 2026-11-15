@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 import '../widgets/hover_besar.dart';
+import '../widgets/ulasan_widgets.dart';
 
 import 'keranjang_page.dart';
 
@@ -172,6 +173,8 @@ class _InfoProduk extends StatelessWidget {
             fontWeight: FontWeight.w800,
           ),
         ),
+        const SizedBox(height: 10),
+        RingkasUlasan(produkId: produk.id, alignment: WrapAlignment.start),
         const Divider(height: 36),
 
         // Deskripsi
@@ -192,6 +195,8 @@ class _InfoProduk extends StatelessWidget {
           produk.deskripsi,
           style: tema.textTheme.bodyLarge?.copyWith(height: 1.6),
         ),
+        const Divider(height: 36),
+        UlasanProduk(produkId: produk.id),
         const SizedBox(height: 24),
       ],
     );

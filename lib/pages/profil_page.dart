@@ -28,7 +28,7 @@ class ProfilPage extends StatelessWidget {
       backgroundColor: const Color(0xFFE9E2DC),
       body: Center(
         child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 560),
+          constraints: const BoxConstraints(maxWidth: 600),
           child: Material(
             color: const Color(0xFFF7F2EE),
             child: ListenableBuilder(
@@ -163,8 +163,22 @@ class ProfilPage extends StatelessWidget {
               children: const [
                 SizedBox(height: 8),
                 Text(
-                  'Toko oleh-oleh khas Minang. Pembayaran dan pengiriman '
-                  'masih simulasi.',
+                  'LapakKu hadir untuk membawa cita rasa dan kerajinan '
+                  'Ranah Minang ke rumahmu, di mana pun kamu berada.\n\n'
+                  'Yang bisa kamu temukan di sini:\n'
+                  '• Keripik dan kerupuk\n'
+                  '• Lauk kemasan\n'
+                  '• Kue dan camilan\n'
+                  '• Minuman\n'
+                  '• Kerajinan\n'
+                  '• Hewan ternak\n\n'
+                  'Pilih ukuran yang pas, pakai voucher, lacak pesananmu '
+                  'lalu bagikan ulasan setelah '
+                  'paket sampai.\n\n'
+                  'Terima kasih sudah berbelanja di LapakKu.\n\n'
+                  'Versi prototipe untuk tugas kuliah, pembayaran dan '
+                  'pengiriman masih simulasi.',
+                  style: TextStyle(height: 1.4),
                 ),
               ],
             ),

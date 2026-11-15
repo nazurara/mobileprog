@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
 import '../models/product.dart';
 import '../widgets/hover_besar.dart';
+import '../widgets/ulasan_widgets.dart';
 
 import 'detail_page.dart';
 import 'keranjang_page.dart';
@@ -455,6 +456,8 @@ class _KartuProduk extends StatelessWidget {
                   color: tema.colorScheme.onSurfaceVariant,
                 ),
               ),
+              const SizedBox(height: 6),
+              RingkasUlasan(produkId: produk.id),
               const SizedBox(height: 8),
 
               // Harga
