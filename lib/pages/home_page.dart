@@ -5,9 +5,8 @@ import 'package:flutter/material.dart';
 import '../data/dummy_data.dart';
 import '../models/product.dart';
 import '../widgets/hover_besar.dart';
-import '../widgets/ulasan_widgets.dart';
 import '../widgets/tombol_favorit.dart';
-
+import '../widgets/ulasan_widgets.dart';
 import 'detail_page.dart';
 import 'keranjang_page.dart';
 import 'riwayat_pesanan_page.dart';
@@ -23,8 +22,110 @@ const Color _warnaEmasMuda = Color(0xFFF3E2B3);
 const Color _warnaKrem = Color(0xFFFAF6F0);
 const Color _warnaKremGelap = Color(0xFFF0E6D8);
 
+// =====================================================================
+//  BAR ATAS (dipakai halaman Beranda dan halaman Katalog)
+// =====================================================================
+
+PreferredSizeWidget _barAtas({
+  required List<Widget> isi,
+  double sisi = 28,
+}) {
+  return PreferredSize(
+    preferredSize: const Size.fromHeight(75),
+    child: Container(
+      decoration: BoxDecoration(
+        color: Colors.white,
+        boxShadow: [
+          BoxShadow(
+            color: _warnaMarun.withValues(alpha: 0.08),
+            blurRadius: 15,
+            offset: const Offset(0, 4),
+          ),
+        ],
+      ),
+      child: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 1200),
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: sisi),
+              child: Row(children: isi),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+}
+
+class _LogoLapakku extends StatelessWidget {
+  const _LogoLapakku();
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      children: [
+        Container(
+          padding: const EdgeInsets.all(8),
+          decoration: BoxDecoration(
+            color: _warnaEmasMuda,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: const Icon(Icons.storefront, color: _warnaMarun, size: 24),
+        ),
+        const SizedBox(width: 12),
+        const Text(
+          'LAPAKKU',
+          style: TextStyle(
+            color: _warnaMarun,
+            fontSize: 22,
+            fontWeight: FontWeight.w900,
+            letterSpacing: 1.8,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _TombolRiwayat extends StatelessWidget {
+  const _TombolRiwayat();
+
+  @override
+  Widget build(BuildContext context) {
+    return ListenableBuilder(
+      listenable: PesananModel.instance,
+      builder: (context, _) {
+        final jml = PesananModel.instance.daftar.length;
+        return IconButton(
+          tooltip: 'Riwayat Pesanan',
+          onPressed: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const PesananSayaPage()),
+          ),
+          icon: Badge(
+            isLabelVisible: jml > 0,
+            label: Text('$jml'),
+            child: const Icon(
+              Icons.receipt_long_outlined,
+              color: _warnaMarun,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+// =====================================================================
+//  HALAMAN BERANDA (landing): hero, About Us, Location. Tanpa menu bawah.
+// =====================================================================
+
 class HomePage extends StatefulWidget {
-  const HomePage({super.key});
+  /// Dipanggil saat "Belanja Sekarang" atau menu "Products" ditekan.
+  final void Function(BuildContext context) onBukaToko;
+
+  const HomePage({super.key, required this.onBukaToko});
 
   @override
   State<HomePage> createState() => _HomePageState();
@@ -32,28 +133,14 @@ class HomePage extends StatefulWidget {
 
 class _HomePageState extends State<HomePage> {
   final ScrollController _mainScroll = ScrollController();
-  final ScrollController _scrollTerlaris = ScrollController();
 
   final GlobalKey _keyHome = GlobalKey();
   final GlobalKey _keyAbout = GlobalKey();
-  final GlobalKey _keyProduk = GlobalKey();
   final GlobalKey _keyLocation = GlobalKey();
-
-  String _kataKunci = '';
-  String _kategoriDipilih = 'Semua';
-  double _progress = 0;
-  bool _bisaGeser = false;
-
-  @override
-  void initState() {
-    super.initState();
-    _scrollTerlaris.addListener(_updateProgress);
-  }
 
   @override
   void dispose() {
     _mainScroll.dispose();
-    _scrollTerlaris.dispose();
     super.dispose();
   }
 
@@ -68,176 +155,64 @@ class _HomePageState extends State<HomePage> {
     }
   }
 
-  void _updateProgress() {
-    if (!_scrollTerlaris.hasClients) return;
-    final pos = _scrollTerlaris.position;
-    final total = pos.maxScrollExtent + pos.viewportDimension;
-    final nilai = total <= 0
-        ? 1.0
-        : (pos.pixels + pos.viewportDimension) / total;
-    final bersih = nilai.clamp(0.0, 1.0);
-    final bisa = pos.maxScrollExtent > 0;
-    if ((bersih - _progress).abs() > 0.001 || bisa != _bisaGeser) {
-      setState(() {
-        _progress = bersih;
-        _bisaGeser = bisa;
-      });
-    }
-  }
-
-  List<Product> get _produkTerlaris =>
-      _produkTampil.where((p) => _idTerlaris.contains(p.id)).toList();
-
-  List<Product> get _produkTampil {
-    return daftarProduk.where((p) {
-      final cocokKategori =
-          _kategoriDipilih == 'Semua' || p.kategori == _kategoriDipilih;
-      final cocokCari = p.nama.toLowerCase().contains(_kataKunci.toLowerCase());
-      return cocokKategori && cocokCari;
-    }).toList();
-  }
-
   @override
   Widget build(BuildContext context) {
-    final terlaris = _produkTerlaris;
-    final produk = _produkTampil;
     final tema = Theme.of(context);
     final lebarLayar = MediaQuery.of(context).size.width;
     final isDesktop = lebarLayar >= 900;
 
-    final jumlah = terlaris.length;
-    final lebarIsi = jumlah == 0 ? 0.0 : jumlah * 260.0 + (jumlah - 1) * 16.0;
-    final sisiKartu = ((lebarLayar - lebarIsi) / 2)
-        .clamp(24.0, double.infinity)
-        .toDouble();
-
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) _updateProgress();
-    });
-
     return Scaffold(
       backgroundColor: _warnaKrem,
-      appBar: PreferredSize(
-        preferredSize: const Size.fromHeight(75),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white,
-            boxShadow: [
-              BoxShadow(
-                color: _warnaMarun.withValues(alpha: 0.08),
-                blurRadius: 15,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: SafeArea(
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 1200),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 28),
-                  child: Row(
-                    children: [
-                      Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.all(8),
-                            decoration: BoxDecoration(
-                              color: _warnaEmasMuda,
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              Icons.storefront,
-                              color: _warnaMarun,
-                              size: 24,
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          const Text(
-                            'LAPAKKU',
-                            style: TextStyle(
-                              color: _warnaMarun,
-                              fontSize: 22,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 1.8,
-                            ),
-                          ),
-                        ],
-                      ),
-                      const Spacer(),
-                      if (isDesktop) ...[
-                        _NavLink(
-                          label: 'Home',
-                          onTap: () => _scrollToSection(_keyHome),
-                        ),
-                        _NavLink(
-                          label: 'About Us',
-                          onTap: () => _scrollToSection(_keyAbout),
-                        ),
-                        _NavLink(
-                          label: 'Products',
-                          onTap: () => _scrollToSection(_keyProduk),
-                        ),
-                        _NavLink(
-                          label: 'Location',
-                          onTap: () => _scrollToSection(_keyLocation),
-                        ),
-                        const Spacer(),
-                      ],
-                      ListenableBuilder(
-                        listenable: PesananModel.instance,
-                        builder: (context, _) {
-                          final jml = PesananModel.instance.daftar.length;
-                          return IconButton(
-                            tooltip: 'Riwayat Pesanan',
-                            onPressed: () => Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                builder: (_) => const PesananSayaPage(),
-                              ),
-                            ),
-                            icon: Badge(
-                              isLabelVisible: jml > 0,
-                              label: Text('$jml'),
-                              child: const Icon(
-                                Icons.receipt_long_outlined,
-                                color: _warnaMarun,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                      const SizedBox(width: 4),
-                      const ThemeKeranjangNavbar(),
-                      const SizedBox(width: 14),
-                      HoverBesar(
-                        child: FilledButton(
-                          onPressed: () {
-                            ScaffoldMessenger.of(context)
-                              ..hideCurrentSnackBar()
-                              ..showSnackBar(
-                                const SnackBar(
-                                  content: Text('Fitur Login segera hadir'),
-                                ),
-                              );
-                          },
-                          style: FilledButton.styleFrom(
-                            backgroundColor: _warnaMarun,
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 28,
-                              vertical: 12,
-                            ),
-                          ),
-                          child: const Text('Login'),
-                        ),
-                      ),
-                    ],
-                  ),
+      appBar: _barAtas(
+        isi: [
+          const _LogoLapakku(),
+          const Spacer(),
+          if (isDesktop) ...[
+            _NavLink(
+              label: 'Home',
+              onTap: () => _scrollToSection(_keyHome),
+            ),
+            _NavLink(
+              label: 'About Us',
+              onTap: () => _scrollToSection(_keyAbout),
+            ),
+            // Katalog sekarang halaman sendiri, jadi menu ini pindah halaman.
+            _NavLink(
+              label: 'Products',
+              onTap: () => widget.onBukaToko(context),
+            ),
+            _NavLink(
+              label: 'Location',
+              onTap: () => _scrollToSection(_keyLocation),
+            ),
+            const Spacer(),
+          ],
+          const _TombolRiwayat(),
+          const SizedBox(width: 4),
+          const ThemeKeranjangNavbar(),
+          const SizedBox(width: 14),
+          HoverBesar(
+            child: FilledButton(
+              onPressed: () {
+                ScaffoldMessenger.of(context)
+                  ..hideCurrentSnackBar()
+                  ..showSnackBar(
+                    const SnackBar(
+                      content: Text('Fitur Login segera hadir'),
+                    ),
+                  );
+              },
+              style: FilledButton.styleFrom(
+                backgroundColor: _warnaMarun,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 12,
                 ),
               ),
+              child: const Text('Login'),
             ),
           ),
-        ),
+        ],
       ),
       body: SingleChildScrollView(
         controller: _mainScroll,
@@ -273,7 +248,7 @@ class _HomePageState extends State<HomePage> {
                             Expanded(
                               flex: 6,
                               child: _HeroTeks(
-                                onBelanja: () => _scrollToSection(_keyProduk),
+                                onBelanja: () => widget.onBukaToko(context),
                               ),
                             ),
                             const SizedBox(width: 48),
@@ -284,7 +259,7 @@ class _HomePageState extends State<HomePage> {
                           mainAxisAlignment: MainAxisAlignment.center,
                           children: [
                             _HeroTeks(
-                              onBelanja: () => _scrollToSection(_keyProduk),
+                              onBelanja: () => widget.onBukaToko(context),
                               rataTengah: true,
                             ),
                             const SizedBox(height: 36),
@@ -331,195 +306,14 @@ class _HomePageState extends State<HomePage> {
               ),
             ),
 
-            // 3. PRODUCTS CATALOG SECTION
-            Container(
-              key: _keyProduk,
-              constraints: BoxConstraints(
-                minHeight: isDesktop ? MediaQuery.of(context).size.height : 800,
-              ),
-              width: double.infinity,
-              color: _warnaKrem,
-              padding: const EdgeInsets.symmetric(vertical: 60, horizontal: 24),
-              child: Column(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 16,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: _warnaEmasMuda,
-                      borderRadius: BorderRadius.circular(20),
-                    ),
-                    child: const Text(
-                      'KATALOG EKSKLUSIF',
-                      style: TextStyle(
-                        color: _warnaMarun,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 12,
-                        letterSpacing: 1.2,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                  Text(
-                    'Oleh-Oleh Khas Minang',
-                    style: tema.textTheme.headlineMedium?.copyWith(
-                      fontWeight: FontWeight.w900,
-                      color: _warnaMarunTua,
-                      fontSize: 34,
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  Text(
-                    'Pilihan buah tangan autentik terbaik langsung dari Ranah Minang',
-                    style: tema.textTheme.bodyLarge?.copyWith(
-                      color: Colors.black54,
-                    ),
-                  ),
-                  const SizedBox(height: 32),
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 560),
-                    child: TextField(
-                      onChanged: (nilai) => setState(() => _kataKunci = nilai),
-                      decoration: InputDecoration(
-                        hintText: 'Cari keripik sanjai, rendang, songket...',
-                        prefixIcon: const Icon(
-                          Icons.search,
-                          color: _warnaMarun,
-                        ),
-                        filled: true,
-                        fillColor: Colors.white,
-                        border: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(30),
-                          borderSide: const BorderSide(color: _warnaEmasMuda),
-                        ),
-                        enabledBorder: OutlineInputBorder(
-                          borderRadius: BorderRadius.circular(30),
-                          borderSide: const BorderSide(color: _warnaEmasMuda),
-                        ),
-                        contentPadding: const EdgeInsets.symmetric(vertical: 0),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 18),
-                  Wrap(
-                    alignment: WrapAlignment.center,
-                    spacing: 8,
-                    runSpacing: 8,
-                    children: [
-                      for (final kategori in daftarKategori)
-                        ChoiceChip(
-                          label: Text(kategori),
-                          selected: _kategoriDipilih == kategori,
-                          selectedColor: _warnaEmasMuda,
-                          backgroundColor: Colors.white,
-                          labelStyle: TextStyle(
-                            color: _kategoriDipilih == kategori
-                                ? _warnaMarun
-                                : Colors.black87,
-                            fontWeight: FontWeight.w600,
-                          ),
-                          onSelected: (_) =>
-                              setState(() => _kategoriDipilih = kategori),
-                        ),
-                    ],
-                  ),
-                  const SizedBox(height: 40),
-                  if (terlaris.isNotEmpty) ...[
-                    _JudulBagian(
-                      ikon: Icons.star_rounded,
-                      teks: 'Produk Terlaris Pilihan',
-                      keterangan: _bisaGeser
-                          ? 'Geser ke samping untuk melihat lainnya'
-                          : null,
-                    ),
-                    const SizedBox(height: 16),
-                    SizedBox(
-                      height: 470,
-                      child: ScrollConfiguration(
-                        behavior: ScrollConfiguration.of(context).copyWith(
-                          dragDevices: {
-                            PointerDeviceKind.touch,
-                            PointerDeviceKind.mouse,
-                            PointerDeviceKind.trackpad,
-                          },
-                        ),
-                        child: ListView.separated(
-                          controller: _scrollTerlaris,
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.symmetric(horizontal: sisiKartu),
-                          itemCount: terlaris.length,
-                          separatorBuilder: (context, index) =>
-                              const SizedBox(width: 20),
-                          itemBuilder: (context, i) =>
-                              _KartuProduk(produk: terlaris[i], lebar: 260),
-                        ),
-                      ),
-                    ),
-                    if (_bisaGeser) ...[
-                      const SizedBox(height: 12),
-                      Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 24),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 300),
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(8),
-                            child: LinearProgressIndicator(
-                              value: _progress,
-                              minHeight: 8,
-                              color: _warnaEmas,
-                              backgroundColor: _warnaKremGelap,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                    const SizedBox(height: 48),
-                  ],
-                  const _JudulBagian(
-                    ikon: Icons.storefront_outlined,
-                    teks: 'Semua Produk LapakKu',
-                  ),
-                  const SizedBox(height: 20),
-                  if (produk.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 64),
-                      child: Text('Produk tidak ditemukan'),
-                    )
-                  else
-                    Center(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(maxWidth: 1200),
-                        child: GridView.builder(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          padding: const EdgeInsets.symmetric(horizontal: 24),
-                          gridDelegate:
-                              const SliverGridDelegateWithMaxCrossAxisExtent(
-                                maxCrossAxisExtent: 300,
-                                mainAxisExtent: 470,
-                                crossAxisSpacing: 20,
-                                mainAxisSpacing: 16,
-                              ),
-                          itemCount: produk.length,
-                          itemBuilder: (context, i) =>
-                              _KartuProduk(produk: produk[i]),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
-            ),
-
-            // 4. STORE LOCATION SECTION
+            // 3. STORE LOCATION SECTION
             Container(
               key: _keyLocation,
               constraints: BoxConstraints(
                 minHeight: isDesktop ? MediaQuery.of(context).size.height : 700,
               ),
               width: double.infinity,
-              color: Colors.white,
+              color: _warnaKrem,
               padding: EdgeInsets.symmetric(
                 horizontal: 24,
                 vertical: isDesktop ? 60 : 40,
@@ -600,6 +394,287 @@ class _HomePageState extends State<HomePage> {
     );
   }
 }
+
+// =====================================================================
+//  HALAMAN KATALOG (dibuka dari "Belanja Sekarang").
+//  Dipakai sebagai tab pertama di area toko (lihat TokoPage di main.dart).
+// =====================================================================
+
+class KatalogPage extends StatefulWidget {
+  const KatalogPage({super.key});
+
+  @override
+  State<KatalogPage> createState() => _KatalogPageState();
+}
+
+class _KatalogPageState extends State<KatalogPage> {
+  final ScrollController _scrollTerlaris = ScrollController();
+
+  String _kataKunci = '';
+  String _kategoriDipilih = 'Semua';
+  double _progress = 0;
+  bool _bisaGeser = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollTerlaris.addListener(_updateProgress);
+  }
+
+  @override
+  void dispose() {
+    _scrollTerlaris.dispose();
+    super.dispose();
+  }
+
+  void _updateProgress() {
+    if (!_scrollTerlaris.hasClients) return;
+    final pos = _scrollTerlaris.position;
+    final total = pos.maxScrollExtent + pos.viewportDimension;
+    final nilai = total <= 0
+        ? 1.0
+        : (pos.pixels + pos.viewportDimension) / total;
+    final bersih = nilai.clamp(0.0, 1.0);
+    final bisa = pos.maxScrollExtent > 0;
+    if ((bersih - _progress).abs() > 0.001 || bisa != _bisaGeser) {
+      setState(() {
+        _progress = bersih;
+        _bisaGeser = bisa;
+      });
+    }
+  }
+
+  List<Product> get _produkTerlaris =>
+      _produkTampil.where((p) => _idTerlaris.contains(p.id)).toList();
+
+  List<Product> get _produkTampil {
+    return daftarProduk.where((p) {
+      final cocokKategori =
+          _kategoriDipilih == 'Semua' || p.kategori == _kategoriDipilih;
+      final cocokCari = p.nama.toLowerCase().contains(_kataKunci.toLowerCase());
+      return cocokKategori && cocokCari;
+    }).toList();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final terlaris = _produkTerlaris;
+    final produk = _produkTampil;
+    final tema = Theme.of(context);
+    final lebarLayar = MediaQuery.of(context).size.width;
+
+    final jumlah = terlaris.length;
+    final lebarIsi = jumlah == 0 ? 0.0 : jumlah * 260.0 + (jumlah - 1) * 16.0;
+    final sisiKartu = ((lebarLayar - lebarIsi) / 2)
+        .clamp(24.0, double.infinity)
+        .toDouble();
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _updateProgress();
+    });
+
+    return Scaffold(
+      backgroundColor: _warnaKrem,
+      appBar: _barAtas(
+        sisi: 12,
+        isi: [
+          IconButton(
+            tooltip: 'Kembali ke Beranda',
+            onPressed: () => Navigator.maybePop(context),
+            icon: const Icon(Icons.arrow_back, color: _warnaMarun),
+          ),
+          const SizedBox(width: 4),
+          const _LogoLapakku(),
+          const Spacer(),
+          const _TombolRiwayat(),
+          const SizedBox(width: 4),
+          const ThemeKeranjangNavbar(),
+          const SizedBox(width: 8),
+        ],
+      ),
+      body: SingleChildScrollView(
+        child: Container(
+          width: double.infinity,
+          color: _warnaKrem,
+          padding: const EdgeInsets.symmetric(vertical: 40, horizontal: 24),
+          child: Column(
+            children: [
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 6,
+                ),
+                decoration: BoxDecoration(
+                  color: _warnaEmasMuda,
+                  borderRadius: BorderRadius.circular(20),
+                ),
+                child: const Text(
+                  'KATALOG EKSKLUSIF',
+                  style: TextStyle(
+                    color: _warnaMarun,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 12,
+                    letterSpacing: 1.2,
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+              Text(
+                'Oleh-Oleh Khas Minang',
+                textAlign: TextAlign.center,
+                style: tema.textTheme.headlineMedium?.copyWith(
+                  fontWeight: FontWeight.w900,
+                  color: _warnaMarunTua,
+                  fontSize: 34,
+                ),
+              ),
+              const SizedBox(height: 8),
+              Text(
+                'Pilihan buah tangan autentik terbaik langsung dari Ranah Minang',
+                textAlign: TextAlign.center,
+                style: tema.textTheme.bodyLarge?.copyWith(
+                  color: Colors.black54,
+                ),
+              ),
+              const SizedBox(height: 32),
+              ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 560),
+                child: TextField(
+                  onChanged: (nilai) => setState(() => _kataKunci = nilai),
+                  decoration: InputDecoration(
+                    hintText: 'Cari keripik sanjai, rendang, songket...',
+                    prefixIcon: const Icon(Icons.search, color: _warnaMarun),
+                    filled: true,
+                    fillColor: Colors.white,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: const BorderSide(color: _warnaEmasMuda),
+                    ),
+                    enabledBorder: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(30),
+                      borderSide: const BorderSide(color: _warnaEmasMuda),
+                    ),
+                    contentPadding: const EdgeInsets.symmetric(vertical: 0),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 18),
+              Wrap(
+                alignment: WrapAlignment.center,
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  for (final kategori in daftarKategori)
+                    ChoiceChip(
+                      label: Text(kategori),
+                      selected: _kategoriDipilih == kategori,
+                      selectedColor: _warnaEmasMuda,
+                      backgroundColor: Colors.white,
+                      labelStyle: TextStyle(
+                        color: _kategoriDipilih == kategori
+                            ? _warnaMarun
+                            : Colors.black87,
+                        fontWeight: FontWeight.w600,
+                      ),
+                      onSelected: (_) =>
+                          setState(() => _kategoriDipilih = kategori),
+                    ),
+                ],
+              ),
+              const SizedBox(height: 40),
+              if (terlaris.isNotEmpty) ...[
+                _JudulBagian(
+                  ikon: Icons.star_rounded,
+                  teks: 'Produk Terlaris Pilihan',
+                  keterangan: _bisaGeser
+                      ? 'Geser ke samping untuk melihat lainnya'
+                      : null,
+                ),
+                const SizedBox(height: 16),
+                SizedBox(
+                  height: 470,
+                  child: ScrollConfiguration(
+                    behavior: ScrollConfiguration.of(context).copyWith(
+                      dragDevices: {
+                        PointerDeviceKind.touch,
+                        PointerDeviceKind.mouse,
+                        PointerDeviceKind.trackpad,
+                      },
+                    ),
+                    child: ListView.separated(
+                      controller: _scrollTerlaris,
+                      scrollDirection: Axis.horizontal,
+                      padding: EdgeInsets.symmetric(horizontal: sisiKartu),
+                      itemCount: terlaris.length,
+                      separatorBuilder: (context, index) =>
+                          const SizedBox(width: 20),
+                      itemBuilder: (context, i) =>
+                          _KartuProduk(produk: terlaris[i], lebar: 260),
+                    ),
+                  ),
+                ),
+                if (_bisaGeser) ...[
+                  const SizedBox(height: 12),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 24),
+                    child: ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 300),
+                      child: ClipRRect(
+                        borderRadius: BorderRadius.circular(8),
+                        child: LinearProgressIndicator(
+                          value: _progress,
+                          minHeight: 8,
+                          color: _warnaEmas,
+                          backgroundColor: _warnaKremGelap,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+                const SizedBox(height: 48),
+              ],
+              const _JudulBagian(
+                ikon: Icons.storefront_outlined,
+                teks: 'Semua Produk LapakKu',
+              ),
+              const SizedBox(height: 20),
+              if (produk.isEmpty)
+                const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 64),
+                  child: Text('Produk tidak ditemukan'),
+                )
+              else
+                Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1200),
+                    child: GridView.builder(
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      padding: const EdgeInsets.symmetric(horizontal: 24),
+                      gridDelegate:
+                          const SliverGridDelegateWithMaxCrossAxisExtent(
+                            maxCrossAxisExtent: 300,
+                            mainAxisExtent: 470,
+                            crossAxisSpacing: 20,
+                            mainAxisSpacing: 16,
+                          ),
+                      itemCount: produk.length,
+                      itemBuilder: (context, i) =>
+                          _KartuProduk(produk: produk[i]),
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================================
+//  KOMPONEN
+// =====================================================================
 
 class _NavLink extends StatelessWidget {
   final String label;
@@ -711,9 +786,14 @@ class _HeroTeks extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
-        const Text(
+        Text(
           'Hadirkan kehangatan kampung halaman lewat oleh-oleh khas Sumatera Barat pilihan terbaik, mulai dari Keripik Sanjai pedas manis, Rendang daging lezat, hingga Songket tenun berbenang emas.',
-          style: TextStyle(fontSize: 16, color: Colors.black87, height: 1.65),
+          textAlign: textAlign,
+          style: const TextStyle(
+            fontSize: 16,
+            color: Colors.black87,
+            height: 1.65,
+          ),
         ),
         const SizedBox(height: 36),
         HoverBesar(
@@ -852,7 +932,6 @@ class _AboutTeks extends StatelessWidget {
           style: TextStyle(fontSize: 16, color: Colors.black87, height: 1.7),
         ),
         const SizedBox(height: 28),
-
         Row(
           children: const [
             Expanded(
@@ -983,8 +1062,8 @@ class _PetaTokoCard extends StatelessWidget {
                     ),
                   ],
                 ),
-                child: Column(
-                  children: const [
+                child: const Column(
+                  children: [
                     Text(
                       'Toko Pusat LapakKu Padang',
                       style: TextStyle(

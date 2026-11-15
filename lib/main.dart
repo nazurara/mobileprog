@@ -141,24 +141,33 @@ class LapakKuApp extends StatelessWidget {
           ),
         ),
       ),
-      home: const MainNavigation(),
+
+      // Halaman pertama: Beranda (hero, About Us, Location), tanpa menu bawah.
+      home: HomePage(
+        // Dipanggil oleh tombol "Belanja Sekarang" dan menu "Products".
+        // Nanti di sinilah layar pilihan Masuk / Daftar / Tamu bisa disisipkan.
+        onBukaToko: (context) => Navigator.push(
+          context,
+          MaterialPageRoute(builder: (_) => const TokoPage()),
+        ),
+      ),
     );
   }
 }
 
 // =====================================================================
-//  NAVIGASI UTAMA: menu bawah berbentuk pil melayang
-//  (Beranda, Favorit, Profil)
+//  AREA TOKO: katalog dengan menu bawah berbentuk pil melayang
+//  (Katalog, Favorit, Profil). Menu bawah HANYA ada di area ini.
 // =====================================================================
 
-class MainNavigation extends StatefulWidget {
-  const MainNavigation({super.key});
+class TokoPage extends StatefulWidget {
+  const TokoPage({super.key});
 
   @override
-  State<MainNavigation> createState() => _MainNavigationState();
+  State<TokoPage> createState() => _TokoPageState();
 }
 
-class _MainNavigationState extends State<MainNavigation> {
+class _TokoPageState extends State<TokoPage> {
   int _tab = 0;
 
   @override
@@ -168,7 +177,7 @@ class _MainNavigationState extends State<MainNavigation> {
       body: IndexedStack(
         index: _tab,
         children: const [
-          HomePage(),
+          KatalogPage(),
           FavoritPage(sebagaiTab: true),
           ProfilPage(sebagaiTab: true),
         ],
@@ -223,7 +232,7 @@ class _MenuBawah extends StatelessWidget {
                         _Butir(
                           ikon: Icons.storefront_outlined,
                           ikonAktif: Icons.storefront,
-                          label: 'Beranda',
+                          label: 'Katalog',
                           aktif: terpilih == 0,
                           onTap: () => onPilih(0),
                         ),
