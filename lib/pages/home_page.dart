@@ -6,6 +6,7 @@ import '../data/dummy_data.dart';
 import '../models/product.dart';
 import '../widgets/hover_besar.dart';
 import '../widgets/ulasan_widgets.dart';
+import '../widgets/tombol_favorit.dart';
 
 import 'detail_page.dart';
 import 'keranjang_page.dart';
@@ -393,6 +394,11 @@ class _KartuProduk extends StatelessWidget {
                     fit: StackFit.expand,
                     children: [
                       GambarProduk(produk: produk),
+                      Positioned(
+                        top: 8,
+                        right: 8,
+                        child: TombolFavorit(produkId: produk.id),
+                      ),
                       if (_idTerlaris.contains(produk.id))
                         Positioned(
                           top: 8,

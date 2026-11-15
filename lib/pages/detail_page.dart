@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/product.dart';
 import '../widgets/hover_besar.dart';
 import '../widgets/ulasan_widgets.dart';
+import '../widgets/tombol_favorit.dart';
 
 import 'keranjang_page.dart';
 
@@ -29,7 +30,16 @@ class DetailPage extends StatelessWidget {
               padding: const EdgeInsets.all(24),
               child: LayoutBuilder(
                 builder: (context, constraints) {
-                  final foto = _FotoProduk(produk: produk);
+                  final foto = Stack(
+                    children: [
+                      _FotoProduk(produk: produk),
+                      Positioned(
+                        top: 12,
+                        right: 12,
+                        child: TombolFavorit(produkId: produk.id, ukuran: 44),
+                      ),
+                    ],
+                  );
                   final info = _InfoProduk(produk: produk);
 
                   // Layar lebar: foto di kiri, info di kanan.

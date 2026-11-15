@@ -151,6 +151,7 @@ const Map<String, List<_Contoh>> _contohPerKategori = {
     _Contoh('Irfan G.', 1, 'Kecewa, kualitasnya tidak sebanding dengan harganya.'),
   ],
   'Hewan': [
+    _Contoh('Zahra R.K.', 5, 'Gagah banget Kerbaunya, Langganan saya ini😘'),
     _Contoh('Nadia R.', 5, 'Gagah dan sehat, tanduknya bagus. Anak-anak senang sekali!'),
     _Contoh('Budi S.', 5, 'Sesuai deskripsi, jinak dan mudah diajak jalan. Pengirimannya profesional.'),
     _Contoh('Rina M.', 5, 'Kerbau Minang asli, badannya kekar. Cocok untuk acara adat keluarga.'),

@@ -1,6 +1,9 @@
 import 'package:flutter/material.dart';
 
 import '../widgets/hover_besar.dart';
+import '../data/favorit_data.dart';
+
+import 'favorit_page.dart';
 import 'keranjang_page.dart';
 import 'riwayat_pesanan_page.dart';
 
@@ -35,6 +38,7 @@ class ProfilPage extends StatelessWidget {
               listenable: Listenable.merge([
                 PesananModel.instance,
                 CartModel.instance,
+                FavoritModel.instance,
               ]),
               builder: (context, _) {
                 return Column(
@@ -137,6 +141,18 @@ class ProfilPage extends StatelessWidget {
             onTap: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const KeranjangPage()),
+            ),
+          ),
+          const Divider(height: 1, indent: 72),
+          _MenuTile(
+            ikon: Icons.favorite_border,
+            judul: 'Favorit Saya',
+            ket: FavoritModel.instance.jumlah == 0
+                ? 'Belum ada produk favorit'
+                : '${FavoritModel.instance.jumlah} produk tersimpan',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const FavoritPage()),
             ),
           ),
           const Divider(height: 1, indent: 72),
