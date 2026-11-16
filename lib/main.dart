@@ -1,12 +1,14 @@
 import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
+import 'package:flutter_web_plugins/url_strategy.dart';
 
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:firebase_core/firebase_core.dart';
 
 import 'firebase_options.dart';
 import 'widgets/pilihan_masuk.dart';
+import 'services/profil_service.dart';
 
 import 'data/favorit_data.dart';
 import 'pages/favorit_page.dart';
@@ -25,9 +27,13 @@ const Color warnaEmasMuda = Color(0xFFF3E2B3);
 const Color warnaKrem = Color(0xFFF7F2EE);
 
 Future<void> main() async {
+  usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
-  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await Firebase.initializeApp(
+    options: DefaultFirebaseOptions.currentPlatform,
+  );
   await FirebaseAuth.instance.authStateChanges().first;
+  ProfilService.instance;
   runApp(const LapakKuApp());
 }
 

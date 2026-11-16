@@ -1,18 +1,16 @@
 import 'package:flutter/material.dart';
 
-import '../data/favorit_data.dart';
 import '../services/auth_service.dart';
+import '../services/profil_service.dart';
 import '../widgets/hover_besar.dart';
-import 'favorit_page.dart';
-import 'keranjang_page.dart';
+import 'akun_pages.dart';
 import 'login_page.dart';
-import 'riwayat_pesanan_page.dart';
 
 // =====================================================================
 //  HALAMAN PROFIL
-//  Menampilkan data akun kalau sudah login, atau status tamu.
-//  Menu terakhir berubah: "Masuk atau Daftar" (belum login) atau
-//  "Keluar" (sudah login).
+//  Sudah login : info akun, ubah profil, alamat tersimpan, ganti kata
+//                sandi, tentang aplikasi, keluar.
+//  Tamu/belum  : ajakan masuk + tentang aplikasi.
 // =====================================================================
 
 // Warna emas (sama dengan palet di main.dart).
@@ -38,12 +36,12 @@ class ProfilPage extends StatelessWidget {
             color: const Color(0xFFF7F2EE),
             child: ListenableBuilder(
               listenable: Listenable.merge([
-                PesananModel.instance,
-                CartModel.instance,
-                FavoritModel.instance,
                 AuthService.instance,
+                ProfilService.instance,
               ]),
               builder: (context, _) {
+                final auth = AuthService.instance;
+
                 return Column(
                   children: [
                     Expanded(
@@ -52,8 +50,14 @@ class ProfilPage extends StatelessWidget {
                         children: [
                           // Tanpa const supaya ikut berubah saat login/keluar.
                           _HeaderProfil(),
-                          _statistik(context),
-                          _menu(context),
+                          if (auth.sudahLogin) ...[
+                            _infoAkun(),
+                            const _JudulBagian('PENGATURAN AKUN'),
+                            _menuAkun(context),
+                          ] else
+                            _ajakMasuk(context),
+                          const _JudulBagian('LAINNYA'),
+                          _menuLain(context),
                           const Padding(
                             padding: EdgeInsets.fromLTRB(24, 20, 24, 16),
                             child: Text(
@@ -80,27 +84,32 @@ class ProfilPage extends StatelessWidget {
     );
   }
 
-  // ----- Ringkasan angka -----
-  Widget _statistik(BuildContext context) {
-    final warna = Theme.of(context).colorScheme.primary;
-    final pesanan = PesananModel.instance;
+  // ----- Ringkasan data akun -----
+  Widget _infoAkun() {
+    final auth = AuthService.instance;
+    final profil = ProfilService.instance;
 
-    Widget angka(String nilai, String label) {
-      return Expanded(
-        child: Column(
+    Widget baris(IconData ikon, String label, String nilai) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
           children: [
-            Text(
-              nilai,
-              style: TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w800,
-                color: warna,
+            Icon(ikon, size: 20, color: Colors.black45),
+            const SizedBox(width: 12),
+            SizedBox(
+              width: 96,
+              child: Text(
+                label,
+                style: const TextStyle(fontSize: 13, color: Colors.black54),
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+            Expanded(
+              child: Text(
+                nilai,
+                textAlign: TextAlign.right,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontWeight: FontWeight.w600),
+              ),
             ),
           ],
         ),
@@ -108,16 +117,108 @@ class ProfilPage extends StatelessWidget {
     }
 
     return _Kotak(
-      child: IntrinsicHeight(
-        child: Row(
-          children: [
-            angka('${pesanan.daftar.length}', 'Pesanan'),
-            const VerticalDivider(color: _emasMuda, thickness: 1.5),
-            angka('${pesanan.perluBayar}', 'Perlu dibayar'),
-            const VerticalDivider(color: _emasMuda, thickness: 1.5),
-            angka('${CartModel.instance.totalItem}', 'Di keranjang'),
-          ],
-        ),
+      child: Column(
+        children: [
+          baris(Icons.person_outline, 'Nama', auth.namaTampil),
+          const Divider(height: 1),
+          baris(Icons.mail_outline, 'Email', auth.user?.email ?? '-'),
+          const Divider(height: 1),
+          baris(
+            Icons.phone_outlined,
+            'Telepon',
+            profil.memuat
+                ? 'Memuat...'
+                : (profil.telepon.isEmpty ? 'Belum diisi' : profil.telepon),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ----- Ajakan masuk (tamu / belum login) -----
+  Widget _ajakMasuk(BuildContext context) {
+    final tamu = AuthService.instance.tamu;
+
+    return _Kotak(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(Icons.info_outline, color: _emas, size: 22),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Text(
+                  tamu
+                      ? 'Kamu belanja sebagai tamu. Masuk atau daftar supaya '
+                            'profil, nomor telepon, dan alamat tersimpan.'
+                      : 'Masuk atau daftar untuk menyimpan profil, nomor '
+                            'telepon, dan alamatmu.',
+                  style: const TextStyle(color: Colors.black54, height: 1.4),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 14),
+          FilledButton.icon(
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const LoginPage()),
+            ),
+            icon: const Icon(Icons.login, size: 20),
+            label: const Text('Masuk atau Daftar'),
+            style: FilledButton.styleFrom(
+              minimumSize: const Size.fromHeight(50),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ----- Menu akun (hanya untuk yang sudah login) -----
+  Widget _menuAkun(BuildContext context) {
+    final profil = ProfilService.instance;
+
+    return _Kotak(
+      padding: EdgeInsets.zero,
+      child: Column(
+        children: [
+          _MenuTile(
+            ikon: Icons.edit_outlined,
+            judul: 'Ubah Profil',
+            ket: 'Nama dan nomor telepon',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const UbahProfilPage()),
+            ),
+          ),
+          const Divider(height: 1, indent: 72),
+          _MenuTile(
+            ikon: Icons.location_on_outlined,
+            judul: 'Alamat Tersimpan',
+            ket: profil.memuat
+                ? 'Memuat...'
+                : (profil.jumlahAlamat == 0
+                      ? 'Belum ada alamat'
+                      : '${profil.jumlahAlamat} alamat tersimpan'),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const AlamatSayaPage()),
+            ),
+          ),
+          const Divider(height: 1, indent: 72),
+          _MenuTile(
+            ikon: Icons.lock_outline,
+            judul: 'Ganti Kata Sandi',
+            ket: 'Perbarui kata sandi akunmu',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const GantiSandiPage()),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -152,67 +253,14 @@ class ProfilPage extends StatelessWidget {
     }
   }
 
-  // ----- Daftar menu -----
-  Widget _menu(BuildContext context) {
+  // ----- Menu lain -----
+  Widget _menuLain(BuildContext context) {
     final auth = AuthService.instance;
 
     return _Kotak(
       padding: EdgeInsets.zero,
       child: Column(
         children: [
-          _MenuTile(
-            ikon: Icons.receipt_long_outlined,
-            judul: 'Pesanan Saya',
-            ket: 'Lihat riwayat dan lacak pesanan',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const PesananSayaPage()),
-            ),
-          ),
-          const Divider(height: 1, indent: 72),
-          _MenuTile(
-            ikon: Icons.shopping_cart_outlined,
-            judul: 'Keranjang Saya',
-            ket: 'Barang yang belum dibeli',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const KeranjangPage()),
-            ),
-          ),
-          const Divider(height: 1, indent: 72),
-          _MenuTile(
-            ikon: Icons.favorite_border,
-            judul: 'Favorit Saya',
-            ket: FavoritModel.instance.jumlah == 0
-                ? 'Belum ada produk favorit'
-                : '${FavoritModel.instance.jumlah} produk tersimpan',
-            onTap: () => Navigator.push(
-              context,
-              MaterialPageRoute(builder: (_) => const FavoritPage()),
-            ),
-          ),
-          const Divider(height: 1, indent: 72),
-          // Berubah sesuai status: Keluar (sudah login) / Masuk (belum).
-          if (auth.sudahLogin)
-            _MenuTile(
-              ikon: Icons.logout,
-              judul: 'Keluar',
-              ket: auth.user?.email ?? 'Keluar dari akun',
-              onTap: () => _konfirmasiKeluar(context),
-            )
-          else
-            _MenuTile(
-              ikon: Icons.login_outlined,
-              judul: 'Masuk atau Daftar',
-              ket: auth.tamu
-                  ? 'Sedang mode tamu, data tidak disimpan'
-                  : 'Simpan riwayat pesanan dan alamat',
-              onTap: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const LoginPage()),
-              ),
-            ),
-          const Divider(height: 1, indent: 72),
           _MenuTile(
             ikon: Icons.info_outline,
             judul: 'Tentang Aplikasi',
@@ -244,6 +292,15 @@ class ProfilPage extends StatelessWidget {
               ],
             ),
           ),
+          if (auth.sudahLogin) ...[
+            const Divider(height: 1, indent: 72),
+            _MenuTile(
+              ikon: Icons.logout,
+              judul: 'Keluar',
+              ket: auth.user?.email ?? 'Keluar dari akun',
+              onTap: () => _konfirmasiKeluar(context),
+            ),
+          ],
         ],
       ),
     );
@@ -295,6 +352,9 @@ class _HeaderProfil extends StatelessWidget {
   Widget build(BuildContext context) {
     final warna = Theme.of(context).colorScheme.primary;
     final auth = AuthService.instance;
+    final inisial = auth.namaTampil.isEmpty
+        ? '?'
+        : auth.namaTampil[0].toUpperCase();
 
     return Container(
       width: double.infinity,
@@ -326,22 +386,31 @@ class _HeaderProfil extends StatelessWidget {
                 child: Container(
                   width: 84,
                   height: 84,
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: Color.lerp(warna, Colors.black, 0.25),
                   ),
-                  child: const Icon(
-                    Icons.person,
-                    size: 44,
-                    color: Colors.white,
-                  ),
+                  child: auth.sudahLogin
+                      ? Text(
+                          inisial,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 38,
+                            fontWeight: FontWeight.w800,
+                          ),
+                        )
+                      : const Icon(Icons.person, size: 44, color: Colors.white),
                 ),
               ),
               const SizedBox(height: 14),
               Text(
                 auth.sudahLogin
                     ? auth.namaTampil
-                    : (auth.tamu ? 'Tamu Warung Minang' : 'Pengunjung Warung Minang'),
+                    : (auth.tamu
+                          ? 'Tamu Warung Minang'
+                          : 'Pengunjung Warung Minang'),
+                textAlign: TextAlign.center,
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
@@ -383,6 +452,29 @@ class _HeaderProfil extends StatelessWidget {
 //  KOMPONEN KECIL
 // ---------------------------------------------------------------------
 
+/// Judul kecil di atas sekelompok menu.
+class _JudulBagian extends StatelessWidget {
+  final String teks;
+
+  const _JudulBagian(this.teks);
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(24, 22, 24, 0),
+      child: Text(
+        teks,
+        style: const TextStyle(
+          fontSize: 11.5,
+          fontWeight: FontWeight.w800,
+          letterSpacing: 1.1,
+          color: Colors.black45,
+        ),
+      ),
+    );
+  }
+}
+
 /// Kotak putih membulat dengan bayangan lembut.
 class _Kotak extends StatelessWidget {
   final Widget child;
@@ -393,7 +485,7 @@ class _Kotak extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return Container(
-      margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
+      margin: const EdgeInsets.fromLTRB(16, 10, 16, 0),
       padding: padding,
       decoration: BoxDecoration(
         color: Colors.white,

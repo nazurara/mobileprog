@@ -65,6 +65,36 @@ class _LoginPageState extends State<LoginPage> {
     _keKatalog();
   }
 
+  String? _cekSandiBaru(String s) {
+    if (s.length < 8) return 'Kata sandi minimal 8 karakter';
+    if (!RegExp(r'[A-Za-z]').hasMatch(s)) return 'Harus mengandung huruf';
+    if (!RegExp(r'\d').hasMatch(s)) return 'Harus mengandung angka';
+    return null;
+  }
+
+  Widget _syarat(String teks, bool ok) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
+      child: Row(
+        children: [
+          Icon(
+            ok ? Icons.check_circle : Icons.radio_button_unchecked,
+            size: 16,
+            color: ok ? Colors.green.shade600 : Colors.black26,
+          ),
+          const SizedBox(width: 6),
+          Text(
+            teks,
+            style: TextStyle(
+              fontSize: 12.5,
+              color: ok ? Colors.green.shade700 : Colors.black45,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _kirim() async {
     if (!_kunci.currentState!.validate()) return;
     setState(() {
@@ -293,12 +323,17 @@ class _LoginPageState extends State<LoginPage> {
             TextFormField(
               controller: _sandi,
               obscureText: !_lihatSandi,
+              onChanged: (_) => setState(() {}),
               onFieldSubmitted: (_) => _memproses ? null : _kirim(),
-              validator: (v) => (v == null || v.length < 6)
-                  ? 'Kata sandi minimal 6 karakter'
-                  : null,
+              validator: (v) {
+                final s = v ?? '';
+                if (!_daftar) {
+                  return s.isEmpty ? 'Kata sandi wajib diisi' : null;
+                }
+                return _cekSandiBaru(s);
+              },
               decoration: _hiasan(
-                'Minimal 6 karakter',
+                _daftar ? 'Buat kata sandi yang kuat' : 'Masukkan kata sandi',
                 Icons.lock_outline,
                 akhir: IconButton(
                   tooltip: _lihatSandi ? 'Sembunyikan' : 'Tampilkan',
@@ -322,7 +357,23 @@ class _LoginPageState extends State<LoginPage> {
                 ),
               )
             else
-              const SizedBox(height: 8),
+              Padding(
+                padding: const EdgeInsets.only(top: 8, bottom: 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    _syarat('Minimal 8 karakter', _sandi.text.length >= 8),
+                    _syarat(
+                      'Mengandung huruf',
+                      RegExp(r'[A-Za-z]').hasMatch(_sandi.text),
+                    ),
+                    _syarat(
+                      'Mengandung angka',
+                      RegExp(r'\d').hasMatch(_sandi.text),
+                    ),
+                  ],
+                ),
+              ),
 
             if (_galat != null) ...[
               Container(

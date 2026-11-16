@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 // =====================================================================
 //  AUTH SERVICE
 //  - Masuk / daftar dengan email + kata sandi (Firebase Auth)
+//  - Ubah nama dan ganti kata sandi
 //  - Mode tamu: tidak membuat akun, data tidak disimpan
 // =====================================================================
 
@@ -23,6 +24,9 @@ class AuthService extends ChangeNotifier {
   bool _tamu = false;
 
   User? get user => _user;
+
+  /// ID unik akun (null kalau belum login).
+  String? get uid => _user?.uid;
 
   /// Sudah punya akun dan sedang masuk.
   bool get sudahLogin => _user != null;
@@ -69,6 +73,29 @@ class AuthService extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Ubah nama tampilan akun.
+  Future<void> ubahNama(String nama) async {
+    final u = _user;
+    if (u == null) return;
+    await u.updateDisplayName(nama.trim());
+    await u.reload();
+    _user = FirebaseAuth.instance.currentUser;
+    notifyListeners();
+  }
+
+  /// Ganti kata sandi. Kata sandi lama dicek dulu (verifikasi ulang).
+  Future<void> gantiSandi({required String lama, required String baru}) async {
+    final u = _user;
+    final email = u?.email;
+    if (u == null || email == null) return;
+    final kredensial = EmailAuthProvider.credential(
+      email: email,
+      password: lama,
+    );
+    await u.reauthenticateWithCredential(kredensial);
+    await u.updatePassword(baru);
+  }
+
   Future<void> kirimResetSandi(String email) =>
       FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
 
@@ -90,7 +117,9 @@ class AuthService extends ChangeNotifier {
       case 'email-already-in-use':
         return 'Email ini sudah terdaftar. Silakan masuk.';
       case 'weak-password':
-        return 'Kata sandi terlalu lemah (minimal 6 karakter).';
+        return 'Kata sandi terlalu lemah.';
+      case 'requires-recent-login':
+        return 'Sesi sudah terlalu lama. Keluar lalu masuk lagi, kemudian coba lagi.';
       case 'network-request-failed':
         return 'Tidak ada koneksi internet.';
       case 'too-many-requests':

@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 
 import '../models/product.dart';
 import '../main.dart' show TokoPage;
+import '../services/profil_service.dart';
+
 import 'varian_produk.dart';
 import 'lacak_pesanan_page.dart';
 import 'riwayat_pesanan_page.dart';
@@ -1017,7 +1019,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
   late final List<CartItem> _barang;
   final TextEditingController _catatan = TextEditingController();
 
-  Alamat? _alamat = _alamatTersimpan;
+  Alamat? _alamat = ProfilService.instance.alamatUtama ?? _alamatTersimpan;
   _Voucher? _voucher;
   int _kurir = 1;
   int _bayar = 0;
@@ -1058,6 +1060,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
     );
     if (hasil == null || !mounted) return;
     _alamatTersimpan = hasil;
+    ProfilService.instance.simpanDariCheckout(hasil);
     setState(() => _alamat = hasil);
   }
 
