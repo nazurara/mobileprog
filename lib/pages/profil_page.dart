@@ -1,19 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../widgets/hover_besar.dart';
 import '../data/favorit_data.dart';
-
+import '../services/auth_service.dart';
+import '../widgets/hover_besar.dart';
 import 'favorit_page.dart';
 import 'keranjang_page.dart';
-import 'riwayat_pesanan_page.dart';
-
-import '../services/auth_service.dart';
 import 'login_page.dart';
+import 'riwayat_pesanan_page.dart';
 
 // =====================================================================
 //  HALAMAN PROFIL
-//  Sementara menampilkan data aplikasi (jumlah pesanan, keranjang).
-//  Nama dan email akan diganti data akun setelah login dibuat.
+//  Menampilkan data akun kalau sudah login, atau status tamu.
+//  Menu terakhir berubah: "Masuk atau Daftar" (belum login) atau
+//  "Keluar" (sudah login).
 // =====================================================================
 
 // Warna emas (sama dengan palet di main.dart).
@@ -51,6 +50,7 @@ class ProfilPage extends StatelessWidget {
                       child: ListView(
                         padding: EdgeInsets.zero,
                         children: [
+                          // Tanpa const supaya ikut berubah saat login/keluar.
                           _HeaderProfil(),
                           _statistik(context),
                           _menu(context),
@@ -122,8 +122,40 @@ class ProfilPage extends StatelessWidget {
     );
   }
 
+  // ----- Keluar dari akun -----
+  Future<void> _konfirmasiKeluar(BuildContext context) async {
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Keluar dari akun?'),
+        content: const Text('Kamu akan kembali ke beranda.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(
+              foregroundColor: Theme.of(ctx).colorScheme.error,
+            ),
+            child: const Text('Keluar'),
+          ),
+        ],
+      ),
+    );
+    if (ya != true) return;
+
+    await AuthService.instance.keluar();
+    if (context.mounted) {
+      Navigator.popUntil(context, (r) => r.isFirst);
+    }
+  }
+
   // ----- Daftar menu -----
   Widget _menu(BuildContext context) {
+    final auth = AuthService.instance;
+
     return _Kotak(
       padding: EdgeInsets.zero,
       child: Column(
@@ -160,17 +192,26 @@ class ProfilPage extends StatelessWidget {
             ),
           ),
           const Divider(height: 1, indent: 72),
-          // TODO: sambungkan ke halaman masuk/daftar setelah login dibuat.
-          _MenuTile(
-            ikon: Icons.login_outlined,
-            judul: 'Masuk atau Daftar',
-            ket: 'Segera hadir',
-            onTap: () => ScaffoldMessenger.of(context)
-              ..hideCurrentSnackBar()
-              ..showSnackBar(
-                const SnackBar(content: Text('Fitur masuk segera hadir')),
+          // Berubah sesuai status: Keluar (sudah login) / Masuk (belum).
+          if (auth.sudahLogin)
+            _MenuTile(
+              ikon: Icons.logout,
+              judul: 'Keluar',
+              ket: auth.user?.email ?? 'Keluar dari akun',
+              onTap: () => _konfirmasiKeluar(context),
+            )
+          else
+            _MenuTile(
+              ikon: Icons.login_outlined,
+              judul: 'Masuk atau Daftar',
+              ket: auth.tamu
+                  ? 'Sedang mode tamu, data tidak disimpan'
+                  : 'Simpan riwayat pesanan dan alamat',
+              onTap: () => Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const LoginPage()),
               ),
-          ),
+            ),
           const Divider(height: 1, indent: 72),
           _MenuTile(
             ikon: Icons.info_outline,
@@ -178,12 +219,12 @@ class ProfilPage extends StatelessWidget {
             ket: 'Versi dan informasi',
             onTap: () => showAboutDialog(
               context: context,
-              applicationName: 'LapakKu',
+              applicationName: 'Warung Minang',
               applicationVersion: '1.0.0 (demo)',
               children: const [
                 SizedBox(height: 8),
                 Text(
-                  'LapakKu hadir untuk membawa cita rasa dan kerajinan '
+                  'Warung Minang hadir untuk membawa cita rasa dan kerajinan '
                   'Ranah Minang ke rumahmu, di mana pun kamu berada.\n\n'
                   'Yang bisa kamu temukan di sini:\n'
                   '• Keripik dan kerupuk\n'
@@ -195,7 +236,7 @@ class ProfilPage extends StatelessWidget {
                   'Pilih ukuran yang pas, pakai voucher, lacak pesananmu '
                   'lalu bagikan ulasan setelah '
                   'paket sampai.\n\n'
-                  'Terima kasih sudah berbelanja di LapakKu.\n\n'
+                  'Terima kasih sudah berbelanja di Warung Minang.\n\n'
                   'Versi prototipe untuk tugas kuliah, pembayaran dan '
                   'pengiriman masih simulasi.',
                   style: TextStyle(height: 1.4),
@@ -248,7 +289,7 @@ class ProfilPage extends StatelessWidget {
 // ---------------------------------------------------------------------
 
 class _HeaderProfil extends StatelessWidget {
-  const _HeaderProfil();
+  _HeaderProfil();
 
   @override
   Widget build(BuildContext context) {
@@ -300,7 +341,7 @@ class _HeaderProfil extends StatelessWidget {
               Text(
                 auth.sudahLogin
                     ? auth.namaTampil
-                    : (auth.tamu ? 'Tamu' : 'Pengunjung WARNANG'),
+                    : (auth.tamu ? 'Tamu Warung Minang' : 'Pengunjung Warung Minang'),
                 style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
