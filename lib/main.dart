@@ -2,6 +2,12 @@ import 'dart:ui' show PointerDeviceKind;
 
 import 'package:flutter/material.dart';
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+
+import 'firebase_options.dart';
+import 'widgets/pilihan_masuk.dart';
+
 import 'data/favorit_data.dart';
 import 'pages/favorit_page.dart';
 import 'pages/home_page.dart';
@@ -18,7 +24,12 @@ const Color warnaEmasTerang = Color(0xFFD4AF37);
 const Color warnaEmasMuda = Color(0xFFF3E2B3);
 const Color warnaKrem = Color(0xFFF7F2EE);
 
-void main() => runApp(const LapakKuApp());
+Future<void> main() async {
+  WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  await FirebaseAuth.instance.authStateChanges().first;
+  runApp(const LapakKuApp());
+}
 
 class LapakKuApp extends StatelessWidget {
   const LapakKuApp({super.key});
@@ -38,7 +49,7 @@ class LapakKuApp extends StatelessWidget {
     );
 
     return MaterialApp(
-      title: 'LapakKu',
+      title: 'Warung Minang',
       debugShowCheckedModeBanner: false,
       // Daftar yang bisa digeser juga bisa diseret dengan mouse di Chrome.
       scrollBehavior: const MaterialScrollBehavior().copyWith(
@@ -146,13 +157,17 @@ class LapakKuApp extends StatelessWidget {
       home: HomePage(
         // Dipanggil oleh tombol "Belanja Sekarang" dan menu "Products".
         // Nanti di sinilah layar pilihan Masuk / Daftar / Tamu bisa disisipkan.
-        onBukaToko: (context) => Navigator.push(
-          context,
-          MaterialPageRoute(
-            settings: const RouteSettings(name: '/toko'),
-            builder: (_) => const TokoPage(),
-          ),
-        ),
+        onBukaToko: (context) async {
+          final boleh = await pastikanAkses(context);
+          if (!boleh || !context.mounted) return;
+          Navigator.push(
+            context,
+            MaterialPageRoute(
+              settings: const RouteSettings(name: '/toko'),
+              builder: (_) => const TokoPage(),
+            ),
+          );
+        },
       ),
     );
   }

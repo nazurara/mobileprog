@@ -205,7 +205,7 @@ class _PesananSayaPageState extends State<PesananSayaPage> {
           const SizedBox(height: 4),
           Text(
             belumAdaPesanan
-                ? 'Yuk belanja oleh-oleh khas Sumbar!'
+                ? 'Yuk belanja oleh-oleh khas Minang!'
                 : 'Coba pilih filter lain',
             style: const TextStyle(color: Colors.black54),
           ),

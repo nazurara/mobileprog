@@ -7,6 +7,9 @@ import 'favorit_page.dart';
 import 'keranjang_page.dart';
 import 'riwayat_pesanan_page.dart';
 
+import '../services/auth_service.dart';
+import 'login_page.dart';
+
 // =====================================================================
 //  HALAMAN PROFIL
 //  Sementara menampilkan data aplikasi (jumlah pesanan, keranjang).
@@ -39,6 +42,7 @@ class ProfilPage extends StatelessWidget {
                 PesananModel.instance,
                 CartModel.instance,
                 FavoritModel.instance,
+                AuthService.instance,
               ]),
               builder: (context, _) {
                 return Column(
@@ -47,7 +51,7 @@ class ProfilPage extends StatelessWidget {
                       child: ListView(
                         padding: EdgeInsets.zero,
                         children: [
-                          const _HeaderProfil(),
+                          _HeaderProfil(),
                           _statistik(context),
                           _menu(context),
                           const Padding(
@@ -249,6 +253,7 @@ class _HeaderProfil extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final warna = Theme.of(context).colorScheme.primary;
+    final auth = AuthService.instance;
 
     return Container(
       width: double.infinity,
@@ -292,9 +297,11 @@ class _HeaderProfil extends StatelessWidget {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Pengunjung LapakKu',
-                style: TextStyle(
+              Text(
+                auth.sudahLogin
+                    ? auth.namaTampil
+                    : (auth.tamu ? 'Tamu' : 'Pengunjung WARNANG'),
+                style: const TextStyle(
                   color: Colors.white,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
@@ -310,9 +317,13 @@ class _HeaderProfil extends StatelessWidget {
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(color: _emasTerang),
                 ),
-                child: const Text(
-                  'Belum masuk',
-                  style: TextStyle(
+                child: Text(
+                  auth.sudahLogin
+                      ? (auth.user?.email ?? '')
+                      : (auth.tamu
+                            ? 'Mode tamu, data tidak disimpan'
+                            : 'Belum masuk'),
+                  style: const TextStyle(
                     color: _emasMuda,
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

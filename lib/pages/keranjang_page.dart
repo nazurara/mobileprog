@@ -309,7 +309,7 @@ const List<_Voucher> _daftarVoucher = [
     maksimal: 20000,
   ),
   _Voucher(
-    kode: 'SUMBAR25',
+    kode: 'WARNANG25',
     judul: 'Potongan Rp 25.000',
     syarat: 'Min. belanja Rp 250.000',
     minBelanja: 250000,
@@ -610,7 +610,7 @@ class KeranjangPage extends StatelessWidget {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'Toko Oleh-Oleh Sumbar',
+                  'Toko Oleh-Oleh Minang',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -949,7 +949,7 @@ class _KeranjangKosong extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Yuk pilih oleh-oleh khas Sumbar!',
+            'Yuk pilih oleh-oleh khas Minang!',
             style: TextStyle(color: Colors.black54),
           ),
           const SizedBox(height: 16),
@@ -1146,7 +1146,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ? ''
         : transfer
         ? 'Transfer ke rekening ${_daftarBank[_bank]} '
-              'a.n. Toko Oleh-Oleh Sumbar'
+              'a.n. Toko Oleh-Oleh Minang'
         : 'Selesaikan pembayaran melalui ${bayar.nama}';
 
     final pesanan = Pesanan(
@@ -1299,7 +1299,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               Icon(Icons.storefront, size: 20, color: tema.colorScheme.primary),
               const SizedBox(width: 8),
               const Text(
-                'Toko Oleh-Oleh Sumbar',
+                'Toko Oleh-Oleh Minang',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ],
@@ -2244,7 +2244,7 @@ class PesananBerhasilPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Terima kasih sudah belanja oleh-oleh khas Sumbar',
+                          'Terima kasih sudah belanja di Warung Minang',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.black54),
                         ),
@@ -2538,7 +2538,7 @@ class _KartuPesanan extends StatelessWidget {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'Toko Oleh-Oleh Sumbar',
+                  'Toko Oleh-Oleh Minang',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),

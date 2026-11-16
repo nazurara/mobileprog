@@ -7,6 +7,10 @@ import '../models/product.dart';
 import '../widgets/hover_besar.dart';
 import '../widgets/tombol_favorit.dart';
 import '../widgets/ulasan_widgets.dart';
+
+import '../services/auth_service.dart';
+import 'login_page.dart';
+
 import 'detail_page.dart';
 import 'keranjang_page.dart';
 import 'riwayat_pesanan_page.dart';
@@ -26,10 +30,7 @@ const Color _warnaKremGelap = Color(0xFFF0E6D8);
 //  BAR ATAS (dipakai halaman Beranda dan halaman Katalog)
 // =====================================================================
 
-PreferredSizeWidget _barAtas({
-  required List<Widget> isi,
-  double sisi = 28,
-}) {
+PreferredSizeWidget _barAtas({required List<Widget> isi, double sisi = 28}) {
   return PreferredSize(
     preferredSize: const Size.fromHeight(75),
     child: Container(
@@ -75,7 +76,7 @@ class _LogoLapakku extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         const Text(
-          'LAPAKKU',
+          'WARUNG MINANG',
           style: TextStyle(
             color: _warnaMarun,
             fontSize: 22,
@@ -106,10 +107,7 @@ class _TombolRiwayat extends StatelessWidget {
           icon: Badge(
             isLabelVisible: jml > 0,
             label: Text('$jml'),
-            child: const Icon(
-              Icons.receipt_long_outlined,
-              color: _warnaMarun,
-            ),
+            child: const Icon(Icons.receipt_long_outlined, color: _warnaMarun),
           ),
         );
       },
@@ -168,10 +166,7 @@ class _HomePageState extends State<HomePage> {
           const _LogoLapakku(),
           const Spacer(),
           if (isDesktop) ...[
-            _NavLink(
-              label: 'Home',
-              onTap: () => _scrollToSection(_keyHome),
-            ),
+            _NavLink(label: 'Home', onTap: () => _scrollToSection(_keyHome)),
             _NavLink(
               label: 'About Us',
               onTap: () => _scrollToSection(_keyAbout),
@@ -182,26 +177,43 @@ class _HomePageState extends State<HomePage> {
             ),
             const Spacer(),
           ],
-          HoverBesar(
-            child: FilledButton(
-              onPressed: () {
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    const SnackBar(
-                      content: Text('Fitur Login segera hadir'),
+          ListenableBuilder(
+            listenable: AuthService.instance,
+            builder: (context, _) {
+              final auth = AuthService.instance;
+              if (auth.sudahLogin) {
+                return PopupMenuButton<String>(
+                  tooltip: 'Akun',
+                  onSelected: (_) => auth.keluar(),
+                  itemBuilder: (_) => [
+                    PopupMenuItem(
+                      value: 'keluar',
+                      child: Text('Keluar (${auth.user?.email ?? ''})'),
                     ),
-                  );
-              },
-              style: FilledButton.styleFrom(
-                backgroundColor: _warnaMarun,
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 28,
-                  vertical: 12,
+                  ],
+                  child: Chip(
+                    avatar: const Icon(Icons.person, size: 18),
+                    label: Text(auth.namaTampil),
+                  ),
+                );
+              }
+              return HoverBesar(
+                child: FilledButton(
+                  onPressed: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const LoginPage()),
+                  ),
+                  style: FilledButton.styleFrom(
+                    backgroundColor: _warnaMarun,
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 28,
+                      vertical: 12,
+                    ),
+                  ),
+                  child: const Text('Login'),
                 ),
-              ),
-              child: const Text('Login'),
-            ),
+              );
+            },
           ),
         ],
       ),
@@ -500,7 +512,7 @@ class _KatalogPageState extends State<KatalogPage> {
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: const Text(
-                  'KATALOG EKSKLUSIF',
+                  'RANCAK BANA',
                   style: TextStyle(
                     color: Colors.white,
                     fontWeight: FontWeight.w800,
@@ -626,7 +638,7 @@ class _KatalogPageState extends State<KatalogPage> {
               ],
               const _JudulBagian(
                 ikon: Icons.storefront_outlined,
-                teks: 'Semua Produk LapakKu',
+                teks: 'Semua Produk Warung Minang',
               ),
               const SizedBox(height: 20),
               if (produk.isEmpty)
@@ -746,7 +758,7 @@ class _HeroTeks extends StatelessWidget {
             borderRadius: BorderRadius.circular(20),
           ),
           child: const Text(
-            '🌟 OLEH-OLEH KHAS SUMBAR TERBAIK',
+            '🌟 OLEH-OLEH KHAS MINANG TERBAIK',
             style: TextStyle(
               color: _warnaMarun,
               fontWeight: FontWeight.w800,
@@ -904,7 +916,7 @@ class _AboutTeks extends StatelessWidget {
         ),
         const SizedBox(height: 14),
         const Text(
-          'Mengenal Lebih Dekat LapakKu',
+          'Mengenal Lebih Dekat Warung Minang',
           style: TextStyle(
             fontSize: 36,
             fontWeight: FontWeight.w900,
@@ -914,7 +926,7 @@ class _AboutTeks extends StatelessWidget {
         ),
         const SizedBox(height: 18),
         const Text(
-          'LapakKu adalah platform pusat oleh-oleh dan kerajinan tradisional khas Minangkabau yang berpusat di Kota Padang, Sumatera Barat. Kami berkomitmen untuk menjembatani cita rasa kampung halaman bagi para perantau dan wisatawan.',
+          'Warung Minang adalah platform pusat oleh-oleh dan kerajinan tradisional khas Minangkabau yang berpusat di Kota Padang, Sumatera Barat. Kami berkomitmen untuk menjembatani cita rasa kampung halaman bagi para perantau dan wisatawan.',
           style: TextStyle(fontSize: 16, color: Colors.black87, height: 1.7),
         ),
         const SizedBox(height: 14),
@@ -1056,7 +1068,7 @@ class _PetaTokoCard extends StatelessWidget {
                 child: const Column(
                   children: [
                     Text(
-                      'Toko Pusat LapakKu Padang',
+                      'Toko Pusat Warung Minang, Padang',
                       style: TextStyle(
                         fontWeight: FontWeight.w900,
                         color: _warnaMarunTua,
