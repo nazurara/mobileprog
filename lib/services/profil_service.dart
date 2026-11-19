@@ -3,10 +3,11 @@ import 'package:flutter/foundation.dart';
 
 import '../pages/keranjang_page.dart' show Alamat;
 import 'auth_service.dart';
+import 'serialisasi.dart';
 
 // =====================================================================
 //  PROFIL SERVICE
-//  Menyimpan data profil per akun di Cloud Firestore:
+//  Data profil per akun di Firestore:
 //    users/{uid} -> telepon, alamat (daftar), alamatUtama (nomor urut)
 //  Nama disimpan di Firebase Auth (lihat AuthService.ubahNama).
 //  Tamu tidak punya data tersimpan.
@@ -36,10 +37,13 @@ class ProfilService extends ChangeNotifier {
   int get jumlahAlamat => _alamat.length;
   Alamat? get alamatUtama => _alamat.isEmpty ? null : _alamat[_utama];
 
+  DocumentReference<Map<String, dynamic>> _dok(String uid) =>
+      FirebaseFirestore.instance.collection('users').doc(uid);
+
   // ----- Ikuti status login -----
 
   void _authBerubah() {
-    final uid = AuthService.instance.user?.uid;
+    final uid = AuthService.instance.uid;
     if (uid == _uid) return;
     _uid = uid;
     _telepon = '';
@@ -61,19 +65,11 @@ class ProfilService extends ChangeNotifier {
     galat = null;
     notifyListeners();
     try {
-      final snap = await FirebaseFirestore.instance
-          .collection('users')
-          .doc(uid)
-          .get();
+      final d = (await _dok(uid).get()).data();
       if (_uid != uid) return; // akun sudah berganti
-      final d = snap.data();
       if (d != null) {
         _telepon = '${d['telepon'] ?? ''}';
-        final daftar = (d['alamat'] as List?) ?? const [];
-        _alamat = daftar
-            .whereType<Map>()
-            .map((m) => _dariMap(Map<String, dynamic>.from(m)))
-            .toList();
+        _alamat = daftarMap(d['alamat']).map(alamatDariMap).toList();
         final u = d['alamatUtama'];
         _utama = (u is int && u >= 0 && u < _alamat.length) ? u : 0;
       }
@@ -91,9 +87,9 @@ class ProfilService extends ChangeNotifier {
   Future<void> _simpan() async {
     final uid = _uid;
     if (uid == null) throw StateError('Belum masuk');
-    await FirebaseFirestore.instance.collection('users').doc(uid).set({
+    await _dok(uid).set({
       'telepon': _telepon,
-      'alamat': _alamat.map(_keMap).toList(),
+      'alamat': _alamat.map(alamatKeMap).toList(),
       'alamatUtama': _utama,
       'diperbarui': FieldValue.serverTimestamp(),
     }, SetOptions(merge: true));
@@ -136,47 +132,14 @@ class ProfilService extends ChangeNotifier {
 
   Future<void> jadikanUtama(int i) => _ubah(() => _utama = i);
 
-  /// Dipakai halaman checkout: alamat yang diisi saat checkout ikut tersimpan
+  /// Dipakai checkout: alamat yang diisi saat checkout ikut tersimpan
   /// (hanya untuk akun yang sudah login).
   Future<void> simpanDariCheckout(Alamat a) async {
     if (_uid == null) return;
     try {
-      if (_alamat.isEmpty) {
-        await tambahAlamat(a);
-      } else {
-        await ubahAlamat(_utama, a);
-      }
+      await (_alamat.isEmpty ? tambahAlamat(a) : ubahAlamat(_utama, a));
     } catch (_) {
       // Gagal menyimpan tidak boleh mengganggu proses checkout.
     }
-  }
-
-  // ----- Konversi Alamat <-> Map -----
-
-  Map<String, dynamic> _keMap(Alamat a) => {
-    'nama': a.nama,
-    'telp': a.telp,
-    'provinsi': a.provinsi,
-    'kota': a.kota,
-    'kecamatan': a.kecamatan,
-    'kodePos': a.kodePos,
-    'jalan': a.jalan,
-    'detail': a.detail,
-    'label': a.label,
-  };
-
-  Alamat _dariMap(Map<String, dynamic> m) {
-    String s(String k) => '${m[k] ?? ''}';
-    return Alamat(
-      nama: s('nama'),
-      telp: s('telp'),
-      provinsi: s('provinsi'),
-      kota: s('kota'),
-      kecamatan: s('kecamatan'),
-      kodePos: s('kodePos'),
-      jalan: s('jalan'),
-      detail: s('detail'),
-      label: s('label').isEmpty ? 'Rumah' : s('label'),
-    );
   }
 }

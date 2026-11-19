@@ -10,9 +10,10 @@ import '../widgets/ulasan_widgets.dart';
 
 // =====================================================================
 //  TRACKING PESANAN OTOMATIS (file terpisah dari keranjang_page.dart)
-//  Tahap: Dikemas -> Dikirim -> Tiba, naik sendiri berdasarkan timer.
-//  Belum ada server/kurir asli, jadi pergerakan paket disimulasikan.
-//  Mau lebih cepat/lambat? Ubah dua angka di bawah ini.
+//  Tahap: Dikemas -> Dikirim -> Tiba, dihitung dari waktu mulai dikemas
+//  (Pesanan.mulaiKemas, ikut tersimpan di Firebase), jadi tetap jalan
+//  walau aplikasi ditutup. Belum ada kurir asli, jadi pergerakan paket
+//  disimulasikan. Mau lebih cepat/lambat? Ubah dua angka di bawah ini.
 // =====================================================================
 
 /// Lama dari "Dikemas" sampai "Dikirim".
@@ -48,42 +49,41 @@ String _tgl(DateTime d) {
 
 // ---------------------------------------------------------------------
 //  MODEL TRACKING
+//  Tahap: 0 = dikemas, 1 = dikirim, 2 = tiba.
+//  Dihitung dari Pesanan.mulaiKemas; timer hanya menyegarkan tampilan.
+//  Nanti, kalau sudah ada dasbor penjual/kurir, ganti isi tahap() dan
+//  waktu() dengan status asli dari Firebase.
 // ---------------------------------------------------------------------
 
-/// Menyimpan tahap tracking tiap pesanan (kunci: nomor pesanan).
-/// Tahap: 0 = dikemas, 1 = dikirim, 2 = tiba.
 class TrackingModel extends ChangeNotifier {
-  TrackingModel._();
+  TrackingModel._() {
+    Timer.periodic(const Duration(seconds: 10), (_) => notifyListeners());
+  }
   static final TrackingModel instance = TrackingModel._();
 
-  final Map<String, int> _tahap = {};
-  final Map<String, Map<int, DateTime>> _waktu = {};
-  final Map<String, Timer> _timer = {};
-
-  /// Dipanggil saat halaman lacak dibuka. Aman dipanggil berkali-kali.
+  /// Cadangan untuk pesanan lama yang belum punya waktu mulai.
   void mulai(Pesanan p) {
-    if (_tahap.containsKey(p.no)) return;
-    _tahap[p.no] = 0;
-    _waktu[p.no] = {0: DateTime.now()};
-    _jadwalkan(p);
+    if (p.mulaiKemas != null) return;
+    p.mulaiKemas = DateTime.now();
+    scheduleMicrotask(PesananModel.instance.perbarui);
   }
 
-  void _jadwalkan(Pesanan p) {
-    final sekarang = _tahap[p.no] ?? 0;
-    if (sekarang >= 2) return;
-    final jeda = sekarang == 0 ? _jedaKemas : _jedaKirim;
-
-    _timer[p.no] = Timer(jeda, () {
-      final baru = (_tahap[p.no] ?? 0) + 1;
-      _tahap[p.no] = baru;
-      _waktu[p.no]![baru] = DateTime.now();
-      notifyListeners();
-      _jadwalkan(p);
-    });
+  int tahap(Pesanan p) {
+    final m = p.mulaiKemas;
+    if (m == null) return 0;
+    final s = DateTime.now().difference(m);
+    if (s >= _jedaKemas + _jedaKirim) return 2;
+    return s >= _jedaKemas ? 1 : 0;
   }
 
-  int tahap(Pesanan p) => _tahap[p.no] ?? 0;
-  DateTime? waktu(Pesanan p, int tahap) => _waktu[p.no]?[tahap];
+  /// Waktu sebuah tahap tercapai (null kalau belum).
+  DateTime? waktu(Pesanan p, int tahap) {
+    final m = p.mulaiKemas;
+    if (m == null) return null;
+    final jeda = [Duration.zero, _jedaKemas, _jedaKemas + _jedaKirim];
+    final t = m.add(jeda[tahap]);
+    return t.isAfter(DateTime.now()) ? null : t;
+  }
 }
 
 // ---------------------------------------------------------------------

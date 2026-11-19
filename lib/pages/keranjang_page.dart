@@ -1,28 +1,29 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../models/product.dart';
 import '../main.dart' show TokoPage;
+import '../models/product.dart';
+import '../services/auth_service.dart';
+import '../services/data_akun.dart';
 import '../services/profil_service.dart';
-
-import 'varian_produk.dart';
-import 'lacak_pesanan_page.dart';
+import '../services/serialisasi.dart';
 import 'riwayat_pesanan_page.dart';
+import 'varian_produk.dart';
 
 // =====================================================================
 //  KERANJANG + CHECKOUT + PESANAN (gaya Shopee) - SATU file.
 //  Isi file:
 //   1. Format & helper     -> formatRupiah, tanggal
-//   2. CartModel           -> data keranjang (produk + varian ukuran)
+//   2. CartModel           -> keranjang (tersimpan per akun di Firebase)
 //   3. Alamat              -> data alamat + daftar provinsi
 //   4. Voucher             -> data voucher
-//   5. Pesanan             -> data pesanan (riwayat)
+//   5. Pesanan             -> pesanan (tersimpan per akun di Firebase)
 //   6. tambahKeKeranjang / TombolKeranjang -> dipakai halaman lain
 //   7. KeranjangPage       -> keranjang (centang, jumlah, hapus, undo)
 //   8. CheckoutPage        -> alamat, voucher, kurir, bayar, rincian
 //   9. AlamatFormPage      -> form alamat lengkap
 //  10. PesananBerhasilPage -> setelah "Buat Pesanan"
-//  11. PesananSayaPage     -> riwayat pesanan
+//  Halaman riwayat ada di riwayat_pesanan_page.dart.
 // =====================================================================
 
 // ---------------------------------------------------------------------
@@ -86,7 +87,7 @@ class CartItem {
   int get subtotal => harga * jumlah;
 }
 
-class CartModel extends ChangeNotifier {
+class CartModel extends ChangeNotifier with DataAkun {
   CartModel._();
   static final CartModel instance = CartModel._();
 
@@ -94,6 +95,17 @@ class CartModel extends ChangeNotifier {
   static const int maksPerProduk = 20;
 
   final List<CartItem> _items = [];
+
+  // ----- Simpan ke Firebase (lihat DataAkun) -----
+  @override
+  String get namaDok => 'keranjang';
+  @override
+  Map<String, dynamic> keMap() => {'item': _items.map(itemKeMap).toList()};
+  @override
+  void dariMap(Map<String, dynamic> d) =>
+      _items.addAll(daftarMap(d['item']).map(itemDariMap).nonNulls);
+  @override
+  void kosongkan() => _items.clear();
 
   List<CartItem> get items => List.unmodifiable(_items);
   bool get kosong => _items.isEmpty;
@@ -212,8 +224,12 @@ class Alamat {
   }
 }
 
-/// Alamat terakhir yang disimpan, supaya tidak perlu diisi ulang.
+/// Alamat yang diisi tamu di checkout (hanya selama sesi).
+/// Akun yang login memakai alamat tersimpan di ProfilService.
 Alamat? _alamatTersimpan;
+
+/// Dipanggil saat akun berganti supaya alamat sesi tidak terbawa.
+void bersihkanAlamatSesi() => _alamatTersimpan = null;
 
 const List<String> _daftarProvinsi = [
   'Aceh',
@@ -311,7 +327,7 @@ const List<_Voucher> _daftarVoucher = [
     maksimal: 20000,
   ),
   _Voucher(
-    kode: 'WARNANG25',
+    kode: 'SUMBAR25',
     judul: 'Potongan Rp 25.000',
     syarat: 'Min. belanja Rp 250.000',
     minBelanja: 250000,
@@ -363,6 +379,9 @@ class Pesanan {
   final Alamat alamat;
   StatusPesanan status;
 
+  /// Waktu pesanan mulai dikemas (dasar perhitungan tracking).
+  DateTime? mulaiKemas;
+
   Pesanan({
     required this.no,
     required this.waktu,
@@ -378,6 +397,7 @@ class Pesanan {
     required this.kurir,
     required this.alamat,
     required this.status,
+    this.mulaiKemas,
   });
 
   /// Batas waktu bayar: 24 jam setelah pesanan dibuat.
@@ -385,7 +405,7 @@ class Pesanan {
   int get jumlahBarang => barang.fold(0, (s, i) => s + i.jumlah);
 }
 
-class PesananModel extends ChangeNotifier {
+class PesananModel extends ChangeNotifier with DataAkun {
   PesananModel._();
   static final PesananModel instance = PesananModel._();
 
@@ -398,14 +418,34 @@ class PesananModel extends ChangeNotifier {
       _daftar.where((p) => p.status == StatusPesanan.menungguPembayaran).length;
 
   void tambah(Pesanan p) {
+    if (p.status == StatusPesanan.dikemas) p.mulaiKemas ??= DateTime.now();
     _daftar.insert(0, p);
     notifyListeners();
   }
 
   void ubahStatus(Pesanan p, StatusPesanan s) {
     p.status = s;
+    if (s == StatusPesanan.dikemas) p.mulaiKemas ??= DateTime.now();
     notifyListeners();
   }
+
+  /// Menyimpan perubahan data pesanan (mis. waktu mulai dikemas).
+  void perbarui() => notifyListeners();
+
+  // ----- Simpan ke Firebase (lihat DataAkun) -----
+  // Nanti untuk dasbor penjual/admin: pindahkan penyimpanan ke koleksi
+  // "pesanan" tingkat atas (isi uid pembeli + id UMKM). Cukup ubah empat
+  // fungsi di bawah ini.
+  @override
+  String get namaDok => 'pesanan';
+  @override
+  Map<String, dynamic> keMap() =>
+      {'daftar': _daftar.map(pesananKeMap).toList()};
+  @override
+  void dariMap(Map<String, dynamic> d) =>
+      _daftar.addAll(daftarMap(d['daftar']).map(pesananDariMap).nonNulls);
+  @override
+  void kosongkan() => _daftar.clear();
 }
 
 // ---------------------------------------------------------------------
@@ -612,7 +652,7 @@ class KeranjangPage extends StatelessWidget {
               const SizedBox(width: 8),
               const Expanded(
                 child: Text(
-                  'Toko Oleh-Oleh Minang',
+                  'Toko Oleh-Oleh Sumbar',
                   style: TextStyle(fontWeight: FontWeight.bold),
                 ),
               ),
@@ -951,7 +991,7 @@ class _KeranjangKosong extends StatelessWidget {
           ),
           const SizedBox(height: 4),
           const Text(
-            'Yuk pilih oleh-oleh khas Minang!',
+            'Yuk pilih oleh-oleh khas Sumbar!',
             style: TextStyle(color: Colors.black54),
           ),
           const SizedBox(height: 16),
@@ -1019,7 +1059,10 @@ class _CheckoutPageState extends State<CheckoutPage> {
   late final List<CartItem> _barang;
   final TextEditingController _catatan = TextEditingController();
 
-  Alamat? _alamat = ProfilService.instance.alamatUtama ?? _alamatTersimpan;
+  // Akun login: alamat utama tersimpan. Tamu: alamat sesi.
+  Alamat? _alamat = AuthService.instance.sudahLogin
+      ? ProfilService.instance.alamatUtama
+      : _alamatTersimpan;
   _Voucher? _voucher;
   int _kurir = 1;
   int _bayar = 0;
@@ -1059,8 +1102,11 @@ class _CheckoutPageState extends State<CheckoutPage> {
       MaterialPageRoute(builder: (_) => AlamatFormPage(awal: _alamat)),
     );
     if (hasil == null || !mounted) return;
-    _alamatTersimpan = hasil;
-    ProfilService.instance.simpanDariCheckout(hasil);
+    if (AuthService.instance.sudahLogin) {
+      ProfilService.instance.simpanDariCheckout(hasil);
+    } else {
+      _alamatTersimpan = hasil;
+    }
     setState(() => _alamat = hasil);
   }
 
@@ -1149,7 +1195,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
         ? ''
         : transfer
         ? 'Transfer ke rekening ${_daftarBank[_bank]} '
-              'a.n. Toko Oleh-Oleh Minang'
+              'a.n. Toko Oleh-Oleh Sumbar'
         : 'Selesaikan pembayaran melalui ${bayar.nama}';
 
     final pesanan = Pesanan(
@@ -1302,7 +1348,7 @@ class _CheckoutPageState extends State<CheckoutPage> {
               Icon(Icons.storefront, size: 20, color: tema.colorScheme.primary),
               const SizedBox(width: 8),
               const Text(
-                'Toko Oleh-Oleh Minang',
+                'Toko Oleh-Oleh Sumbar',
                 style: TextStyle(fontWeight: FontWeight.bold),
               ),
             ],
@@ -2247,7 +2293,7 @@ class PesananBerhasilPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 4),
                         const Text(
-                          'Terima kasih sudah belanja di Warung Minang',
+                          'Terima kasih sudah belanja oleh-oleh khas Sumbar',
                           textAlign: TextAlign.center,
                           style: TextStyle(color: Colors.black54),
                         ),
@@ -2458,225 +2504,7 @@ class _BarisInfo extends StatelessWidget {
 }
 
 // ---------------------------------------------------------------------
-//  HALAMAN PESANAN SAYA (riwayat)
-// ---------------------------------------------------------------------
-
-class PesananSayaPageLama extends StatelessWidget {
-  const PesananSayaPageLama({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-
-    return Scaffold(
-      backgroundColor: const Color(0xFFF5F5F5),
-      appBar: AppBar(
-        title: const Text('Pesanan Saya'),
-        backgroundColor: tema.colorScheme.inversePrimary,
-      ),
-      body: ListenableBuilder(
-        listenable: PesananModel.instance,
-        builder: (context, _) {
-          final daftar = PesananModel.instance.daftar;
-
-          if (daftar.isEmpty) {
-            return Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Icon(
-                    Icons.receipt_long_outlined,
-                    size: 90,
-                    color: Colors.black26,
-                  ),
-                  const SizedBox(height: 12),
-                  const Text(
-                    'Belum ada pesanan',
-                    style: TextStyle(fontSize: 16, fontWeight: FontWeight.w600),
-                  ),
-                  const SizedBox(height: 16),
-                  FilledButton(
-                    onPressed: () => Navigator.pop(context),
-                    child: const Text('Kembali'),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 640),
-              child: ListView(
-                padding: const EdgeInsets.only(bottom: 24),
-                children: [for (final p in daftar) _KartuPesanan(pesanan: p)],
-              ),
-            ),
-          );
-        },
-      ),
-    );
-  }
-}
-
-class _KartuPesanan extends StatelessWidget {
-  final Pesanan pesanan;
-
-  const _KartuPesanan({required this.pesanan});
-
-  @override
-  Widget build(BuildContext context) {
-    final tema = Theme.of(context);
-    final p = pesanan;
-    final model = PesananModel.instance;
-    final menunggu = p.status == StatusPesanan.menungguPembayaran;
-
-    return _Kartu(
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(Icons.storefront, size: 20, color: tema.colorScheme.primary),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Toko Oleh-Oleh Minang',
-                  style: TextStyle(fontWeight: FontWeight.bold),
-                ),
-              ),
-              Text(
-                _labelStatus(p.status),
-                style: TextStyle(
-                  color: _warnaStatus(p.status),
-                  fontWeight: FontWeight.w600,
-                  fontSize: 13,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 4),
-          Text(
-            '${p.no} · ${_formatTanggal(p.waktu)}',
-            style: const TextStyle(fontSize: 12, color: Colors.black54),
-          ),
-          const Divider(height: 20),
-          for (final b in p.barang)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  ClipRRect(
-                    borderRadius: BorderRadius.circular(6),
-                    child: SizedBox(
-                      width: 56,
-                      height: 56,
-                      child: _Thumbnail(produk: b.produk),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          '${b.produk.nama} (${b.varian.label})',
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          '${formatRupiah(b.harga)}  x${b.jumlah}',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: Colors.black54,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          const Divider(height: 12),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              '${p.jumlahBarang} produk · Total Pesanan: '
-              '${formatRupiah(p.total)}',
-              style: const TextStyle(fontWeight: FontWeight.bold),
-            ),
-          ),
-          const SizedBox(height: 2),
-          Align(
-            alignment: Alignment.centerRight,
-            child: Text(
-              p.metodeBayar.replaceAll('\n', ' '),
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
-            ),
-          ),
-          if (menunggu) ...[
-            const SizedBox(height: 6),
-            Text(
-              'Bayar sebelum ${_formatTanggal(p.batasBayar)}',
-              style: TextStyle(fontSize: 12, color: tema.colorScheme.error),
-            ),
-            const SizedBox(height: 10),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                OutlinedButton(
-                  onPressed: () => _konfirmasiHapus(
-                    context,
-                    judul: 'Batalkan pesanan?',
-                    isi: 'Pesanan ${p.no} akan dibatalkan.',
-                    labelYa: 'Batalkan',
-                    onHapus: () =>
-                        model.ubahStatus(p, StatusPesanan.dibatalkan),
-                  ),
-                  child: const Text('Batalkan'),
-                ),
-                const SizedBox(width: 8),
-                FilledButton(
-                  onPressed: () {
-                    model.ubahStatus(p, StatusPesanan.dikemas);
-                    ScaffoldMessenger.of(context)
-                      ..hideCurrentSnackBar()
-                      ..showSnackBar(
-                        const SnackBar(
-                          content: Text('Pembayaran diterima (simulasi)'),
-                        ),
-                      );
-                  },
-                  child: const Text('Bayar Sekarang'),
-                ),
-              ],
-            ),
-          ],
-          if (p.status == StatusPesanan.dikemas) ...[
-            const SizedBox(height: 10),
-            Align(
-              alignment: Alignment.centerRight,
-              child: OutlinedButton.icon(
-                icon: const Icon(Icons.local_shipping_outlined, size: 18),
-                label: const Text('Lacak Pesanan'),
-                onPressed: () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => LacakPesananPage(pesanan: p),
-                  ),
-                ),
-              ),
-            ),
-          ],
-        ],
-      ),
-    );
-  }
-}
-
-// ---------------------------------------------------------------------
-//  GAMBAR KECIL PRODUK (dipakai keranjang, checkout, pesanan)
+//  GAMBAR KECIL PRODUK (dipakai keranjang dan checkout)
 // ---------------------------------------------------------------------
 
 class _Thumbnail extends StatelessWidget {

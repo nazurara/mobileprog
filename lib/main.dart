@@ -1,22 +1,21 @@
 import 'dart:ui' show PointerDeviceKind;
 
+import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_web_plugins/url_strategy.dart';
 
-import 'package:firebase_auth/firebase_auth.dart';
-import 'package:firebase_core/firebase_core.dart';
-
-import 'firebase_options.dart';
-import 'widgets/pilihan_masuk.dart';
-import 'services/profil_service.dart';
-
 import 'data/favorit_data.dart';
+import 'firebase_options.dart';
 import 'pages/favorit_page.dart';
 import 'pages/home_page.dart';
 import 'pages/profil_page.dart';
+import 'services/data_akun.dart';
+import 'services/profil_service.dart';
+import 'widgets/pilihan_masuk.dart';
 
 // =====================================================================
-//  PALET LAPAKKU (sama dengan halaman tracking dan riwayat):
+//  PALET WARUNG MINANG (sama dengan halaman tracking dan riwayat):
 //  marun songket, emas, dan krem hangat.
 // =====================================================================
 const Color warnaMarun = Color(0xFF8B1E2D);
@@ -27,13 +26,15 @@ const Color warnaEmasMuda = Color(0xFFF3E2B3);
 const Color warnaKrem = Color(0xFFF7F2EE);
 
 Future<void> main() async {
-  usePathUrlStrategy();
+  usePathUrlStrategy(); // alamat web tanpa tanda #
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(
     options: DefaultFirebaseOptions.currentPlatform,
   );
+  // Tunggu sesi login lama dipulihkan sebelum aplikasi tampil.
   await FirebaseAuth.instance.authStateChanges().first;
   ProfilService.instance;
+  pasangDataAkun(); // keranjang, favorit, pesanan mengikuti akun
   runApp(const LapakKuApp());
 }
 
@@ -162,7 +163,7 @@ class LapakKuApp extends StatelessWidget {
       // Halaman pertama: Beranda (hero, About Us, Location), tanpa menu bawah.
       home: HomePage(
         // Dipanggil oleh tombol "Belanja Sekarang" dan menu "Products".
-        // Nanti di sinilah layar pilihan Masuk / Daftar / Tamu bisa disisipkan.
+        // Belum login dan belum pilih tamu: muncul pilihan masuk dulu.
         onBukaToko: (context) async {
           final boleh = await pastikanAkses(context);
           if (!boleh || !context.mounted) return;

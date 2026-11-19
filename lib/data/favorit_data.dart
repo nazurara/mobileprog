@@ -1,12 +1,14 @@
 import 'package:flutter/foundation.dart';
 
+import '../services/data_akun.dart';
+
 // =====================================================================
-//  DATA FAVORIT (wishlist)
-//  Disimpan di memori: hilang saat aplikasi ditutup, sama seperti
-//  riwayat pesanan. Yang disimpan hanya id produk.
+//  DATA FAVORIT (wishlist), per akun.
+//  Akun yang login: tersimpan di Firebase. Tamu: hilang saat ditutup.
+//  Yang disimpan hanya id produk.
 // =====================================================================
 
-class FavoritModel extends ChangeNotifier {
+class FavoritModel extends ChangeNotifier with DataAkun {
   FavoritModel._();
   static final FavoritModel instance = FavoritModel._();
 
@@ -19,7 +21,7 @@ class FavoritModel extends ChangeNotifier {
   bool adalah(int id) => _ids.contains(id);
 
   void tambah(int id) {
-    if (_ids.contains(id)) return;
+    if (adalah(id)) return;
     _ids.insert(0, id);
     notifyListeners();
   }
@@ -28,11 +30,21 @@ class FavoritModel extends ChangeNotifier {
     if (_ids.remove(id)) notifyListeners();
   }
 
-  void toggle(int id) {
-    if (adalah(id)) {
-      hapus(id);
-    } else {
-      tambah(id);
-    }
-  }
+  void toggle(int id) => adalah(id) ? hapus(id) : tambah(id);
+
+  // ----- Simpan ke Firebase (lihat DataAkun) -----
+
+  @override
+  String get namaDok => 'favorit';
+
+  @override
+  Map<String, dynamic> keMap() => {'ids': _ids};
+
+  @override
+  void dariMap(Map<String, dynamic> d) => _ids.addAll(
+    ((d['ids'] as List?) ?? []).whereType<num>().map((e) => e.toInt()),
+  );
+
+  @override
+  void kosongkan() => _ids.clear();
 }

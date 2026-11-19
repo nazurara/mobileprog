@@ -1,15 +1,17 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
-import 'dummy_data.dart';
-
 import '../pages/varian_produk.dart';
+import '../services/auth_service.dart';
+import 'dummy_data.dart';
 
 // =====================================================================
 //  DATA ULASAN & RATING PRODUK
 //  Angka awal (sebaran bintang, jumlah terjual) dan ulasan contoh adalah
 //  DATA CONTOH untuk demo. Ulasan contoh dibedakan per KATEGORI produk.
-//  Ulasan yang ditulis pembeli disimpan di memori (hilang saat aplikasi
-//  ditutup, sama seperti riwayat pesanan).
+//  Ulasan yang ditulis pembeli yang login disimpan di Firestore
+//  (koleksi "ulasan", terbaca semua orang). Ulasan tamu hanya ada
+//  selama sesi.
 // =====================================================================
 
 class Ulasan {
@@ -23,6 +25,9 @@ class Ulasan {
   /// Terisi kalau ulasan ditulis pembeli di aplikasi ini (bukan contoh).
   final String? noPesanan;
 
+  /// Akun penulis ulasan (null untuk ulasan contoh dan ulasan tamu).
+  final String? uid;
+
   const Ulasan({
     required this.produkId,
     required this.nama,
@@ -31,6 +36,7 @@ class Ulasan {
     required this.waktu,
     this.varian,
     this.noPesanan,
+    this.uid,
   });
 
   bool get dariPengguna => noPesanan != null;
@@ -517,12 +523,49 @@ String? _varianContoh(int id, int urutan) {
   return null;
 }
 
+/// Ulasan dari dokumen Firestore (null kalau datanya tidak lengkap).
+Ulasan? _dariMap(Map<String, dynamic> m) {
+  final w = m['waktu'];
+  if (m['produkId'] is! num || m['bintang'] is! num || w is! num) return null;
+  return Ulasan(
+    produkId: (m['produkId'] as num).toInt(),
+    nama: '${m['nama']}',
+    bintang: (m['bintang'] as num).toInt(),
+    komentar: '${m['komentar'] ?? ''}',
+    waktu: DateTime.fromMillisecondsSinceEpoch(w.toInt()),
+    varian: m['varian'] as String?,
+    noPesanan: m['noPesanan'] as String?,
+    uid: m['uid'] as String?,
+  );
+}
+
 class UlasanModel extends ChangeNotifier {
-  UlasanModel._();
+  UlasanModel._() {
+    // Ulasan semua pembeli, diperbarui otomatis saat ada yang baru.
+    FirebaseFirestore.instance
+        .collection('ulasan')
+        .snapshots()
+        .listen(
+          (s) {
+            _jauh
+              ..clear()
+              ..addAll(s.docs.map((d) => _dariMap(d.data())).nonNulls);
+            notifyListeners();
+          },
+          onError: (e) => debugPrint('ulasan: $e'),
+        );
+  }
   static final UlasanModel instance = UlasanModel._();
 
-  /// Ulasan yang ditulis pembeli di aplikasi ini.
-  final List<Ulasan> _baru = [];
+  final List<Ulasan> _jauh = []; // ulasan pembeli di Firebase
+  final List<Ulasan> _lokal = []; // ulasan tamu, hanya selama sesi
+  List<Ulasan> get _baru => [..._jauh, ..._lokal];
+
+  /// Dipanggil saat akun berganti: ulasan sesi tamu dibuang.
+  void gantiAkun() {
+    _lokal.clear();
+    notifyListeners();
+  }
 
   /// Ulasan contoh untuk satu produk (7 buah, bervariasi positif-negatif),
   /// diambil dari kumpulan ulasan kategori produk itu.
@@ -598,10 +641,32 @@ class UlasanModel extends ChangeNotifier {
     return null;
   }
 
+  /// Akun yang login: disimpan ke Firebase (langsung tampil lewat listener).
+  /// Tamu: disimpan di memori selama sesi.
   void tambah(Ulasan u) {
     final no = u.noPesanan;
     if (no != null && ulasanDari(no, u.produkId) != null) return;
-    _baru.add(u);
-    notifyListeners();
+
+    final uid = AuthService.instance.uid;
+    if (uid == null) {
+      _lokal.add(u);
+      notifyListeners();
+      return;
+    }
+
+    FirebaseFirestore.instance
+        .collection('ulasan')
+        .doc('${no ?? u.waktu.millisecondsSinceEpoch}_${u.produkId}')
+        .set({
+          'uid': uid,
+          'produkId': u.produkId,
+          'nama': u.nama,
+          'bintang': u.bintang,
+          'komentar': u.komentar,
+          'waktu': u.waktu.millisecondsSinceEpoch,
+          'varian': u.varian,
+          'noPesanan': no,
+        })
+        .catchError((e) => debugPrint('ulasan: $e'));
   }
 }
