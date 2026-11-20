@@ -19,7 +19,6 @@ dependencies:
   firebase_core: ^5.1.0
   firebase_auth: ^7.0.1
   cloud_firestore: ^7.2.0
-  google_fonts: ^6.2.1          # huruf Lora (judul) + Inter (isi)
   shared_preferences: ^2.3.2    # menyimpan pilihan tema terang/gelap
 
 dev_dependencies:
@@ -34,6 +33,27 @@ flutter:
 
   assets:
     - assets/images/
+
+  # Huruf disimpan di aplikasi (tidak diunduh saat dibuka).
+  fonts:
+    - family: Lora
+      fonts:
+        - asset: assets/fonts/Lora-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Lora-Bold.ttf
+          weight: 700
+    - family: Inter
+      fonts:
+        - asset: assets/fonts/Inter-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/Inter-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/Inter-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/Inter-Bold.ttf
+          weight: 700
+        - asset: assets/fonts/Inter-ExtraBold.ttf
+          weight: 800
 
 # Pengaturan ikon aplikasi (dijalankan dengan: dart run flutter_launcher_icons)
 flutter_launcher_icons:

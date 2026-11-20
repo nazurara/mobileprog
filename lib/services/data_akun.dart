@@ -5,7 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import '../data/favorit_data.dart';
 import '../data/ulasan_data.dart';
-import '../pages/keranjang_page.dart';
+import '../data/keranjang_data.dart';
 import 'auth_service.dart';
 import 'katalog_service.dart';
 

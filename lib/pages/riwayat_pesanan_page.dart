@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
 import 'app_shell.dart' show TabToko, bukaTab;
 
 import '../widgets/hover_besar.dart';
@@ -53,7 +55,7 @@ _InfoStatus _statusDari(Pesanan p) {
     case StatusPesanan.dibatalkan:
       return _InfoStatus(
         'Dibatalkan',
-        Colors.black54,
+        teksRedup,
         Icons.cancel_outlined,
         5,
       );
@@ -98,25 +100,29 @@ const List<String> _daftarFilter = [
 // ---------------------------------------------------------------------
 
 class PesananSayaPage extends StatefulWidget {
-  const PesananSayaPage({super.key});
+  /// Tab filter awal: 0 Semua, 1 Menunggu, 2 Dikemas, 3 Dikirim,
+  /// 4 Tiba, 5 Dibatalkan.
+  final int filterAwal;
+
+  const PesananSayaPage({super.key, this.filterAwal = 0});
 
   @override
   State<PesananSayaPage> createState() => _PesananSayaPageState();
 }
 
 class _PesananSayaPageState extends State<PesananSayaPage> {
-  int _filter = 0;
+  late int _filter = widget.filterAwal;
 
   @override
   Widget build(BuildContext context) {
     return Scaffold(
       // Di Chrome, bagian luar kolom ini abu-abu supaya terlihat seperti HP.
-      backgroundColor: const Color(0xFFE9E2DC),
+      backgroundColor: latarHalaman,
       body: Center(
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 600),
           child: Material(
-            color: const Color(0xFFF7F2EE),
+            color: latarHalaman,
             child: ListenableBuilder(
               listenable: Listenable.merge([
                 PesananModel.instance,
@@ -207,7 +213,7 @@ class _PesananSayaPageState extends State<PesananSayaPage> {
             belumAdaPesanan
                 ? 'Yuk belanja oleh-oleh khas Minang!'
                 : 'Coba pilih filter lain',
-            style: const TextStyle(color: Colors.black54),
+            style: TextStyle(color: teksRedup),
           ),
         ],
       ),
@@ -219,8 +225,8 @@ class _PesananSayaPageState extends State<PesananSayaPage> {
       top: false,
       child: Container(
         padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
-        decoration: const BoxDecoration(
-          color: Colors.white,
+        decoration: BoxDecoration(
+          color: latarKartu,
           boxShadow: [
             BoxShadow(
               color: Colors.black12,
@@ -363,7 +369,7 @@ class _KartuRiwayat extends StatelessWidget {
     return Container(
       margin: const EdgeInsets.fromLTRB(16, 14, 16, 0),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: latarKartu,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -399,7 +405,7 @@ class _KartuRiwayat extends StatelessWidget {
                 const Spacer(),
                 Text(
                   _formatTgl(p.waktu),
-                  style: const TextStyle(fontSize: 12, color: Colors.black54),
+                  style: TextStyle(fontSize: 12, color: teksRedup),
                 ),
               ],
             ),
@@ -412,7 +418,7 @@ class _KartuRiwayat extends StatelessWidget {
               children: [
                 Text(
                   'No. ${p.no}',
-                  style: const TextStyle(fontSize: 12, color: Colors.black45),
+                  style: TextStyle(fontSize: 12, color: teksRedup),
                 ),
                 const SizedBox(height: 12),
 
@@ -445,9 +451,9 @@ class _KartuRiwayat extends StatelessWidget {
                           const SizedBox(height: 2),
                           Text(
                             '${utama.varian.label}  ·  x${utama.jumlah}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 12,
-                              color: Colors.black54,
+                              color: teksRedup,
                             ),
                           ),
                           if (sisa > 0) ...[
@@ -476,7 +482,7 @@ class _KartuRiwayat extends StatelessWidget {
                   children: [
                     Text(
                       'Total (${p.jumlahBarang} produk)',
-                      style: const TextStyle(color: Colors.black54),
+                      style: TextStyle(color: teksRedup),
                     ),
                     Text(
                       formatRupiah(p.total),
@@ -491,7 +497,7 @@ class _KartuRiwayat extends StatelessWidget {
                 const SizedBox(height: 2),
                 Text(
                   p.metodeBayar.replaceAll('\n', ' '),
-                  style: const TextStyle(fontSize: 12, color: Colors.black45),
+                  style: TextStyle(fontSize: 12, color: teksRedup),
                 ),
 
                 // ----- Tombol aksi -----

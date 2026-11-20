@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 import '../models/product.dart';
 
 export '../models/product.dart' show Varian;
@@ -177,7 +179,7 @@ class _FormVarianState extends State<_FormVarian> {
                               : Icons.radio_button_unchecked,
                           color: _terpilih == i
                               ? tema.colorScheme.primary
-                              : Colors.black38,
+                              : teksRedup,
                         ),
                         const SizedBox(width: 12),
                         Expanded(

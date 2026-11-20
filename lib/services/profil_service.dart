@@ -1,7 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
-import '../pages/keranjang_page.dart' show Alamat;
+import '../data/keranjang_data.dart' show Alamat;
 import 'auth_service.dart';
 import 'serialisasi.dart';
 

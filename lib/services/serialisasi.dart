@@ -1,5 +1,5 @@
 import '../data/dummy_data.dart';
-import '../pages/keranjang_page.dart';
+import '../data/keranjang_data.dart';
 import '../pages/varian_produk.dart';
 
 // =====================================================================
@@ -82,6 +82,8 @@ Map<String, dynamic> pesananKeMap(Pesanan p) => {
   'alamat': alamatKeMap(p.alamat),
   'status': p.status.name,
   'mulaiKemas': p.mulaiKemas?.millisecondsSinceEpoch,
+  'ongkirToko': p.ongkirPerToko,
+  'voucher': p.voucher,
 };
 
 Pesanan? pesananDariMap(Map<String, dynamic> m) {
@@ -111,5 +113,10 @@ Pesanan? pesananDariMap(Map<String, dynamic> m) {
       orElse: () => StatusPesanan.dikemas,
     ),
     mulaiKemas: t(m['mulaiKemas']),
+    ongkirPerToko: {
+      for (final e in ((m['ongkirToko'] as Map?) ?? const {}).entries)
+        '${e.key}': (e.value as num?)?.toInt() ?? 0,
+    },
+    voucher: '${m['voucher'] ?? ''}',
   );
 }

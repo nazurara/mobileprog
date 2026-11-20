@@ -1,5 +1,7 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
+
+import '../theme/app_theme.dart';
 import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
@@ -18,7 +20,7 @@ const Color _marun = Color(0xFF8B1E2D);
 const Color _marunTua = Color(0xFF5E1520);
 const Color _emas = Color(0xFFB8860B);
 const Color _emasMuda = Color(0xFFF3E2B3);
-const Color _krem = Color(0xFFF7F2EE);
+Color get _krem => latarHalaman;
 
 // ---------------------------------------------------------------------
 //  KOMPONEN BERSAMA
@@ -39,15 +41,15 @@ InputDecoration _hiasan(
 }) {
   return InputDecoration(
     hintText: hint,
-    hintStyle: const TextStyle(color: Colors.black38, fontSize: 14),
-    prefixIcon: Icon(ikon, size: 20, color: Colors.black45),
+    hintStyle: TextStyle(color: teksRedup, fontSize: 14),
+    prefixIcon: Icon(ikon, size: 20, color: teksRedup),
     suffixIcon: akhir,
     filled: true,
-    fillColor: terkunci ? const Color(0xFFEFE9E3) : Colors.white,
+    fillColor: terkunci ? latarLembut : latarKartu,
     contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 14),
-    border: _garis(const Color(0xFFE6DCD2)),
-    enabledBorder: _garis(const Color(0xFFE6DCD2)),
-    disabledBorder: _garis(const Color(0xFFE6DCD2)),
+    border: _garis(garisTipis),
+    enabledBorder: _garis(garisTipis),
+    disabledBorder: _garis(garisTipis),
     focusedBorder: _garis(_marun, 1.6),
     errorBorder: _garis(Colors.red.shade400),
     focusedErrorBorder: _garis(Colors.red.shade400, 1.6),
@@ -110,7 +112,7 @@ class _Kartu extends StatelessWidget {
     return Container(
       padding: const EdgeInsets.all(16),
       decoration: BoxDecoration(
-        color: Colors.white,
+        color: latarKartu,
         borderRadius: BorderRadius.circular(20),
         boxShadow: [
           BoxShadow(
@@ -168,7 +170,7 @@ class _GagalMuat extends StatelessWidget {
             Text(
               ProfilService.instance.galat ?? 'Gagal memuat data.',
               textAlign: TextAlign.center,
-              style: const TextStyle(color: Colors.black54),
+              style: TextStyle(color: teksRedup),
             ),
             const SizedBox(height: 16),
             FilledButton(
@@ -199,7 +201,7 @@ Widget _syarat(String teks, bool ok) {
           teks,
           style: TextStyle(
             fontSize: 12.5,
-            color: ok ? Colors.green.shade700 : Colors.black45,
+            color: ok ? Colors.green.shade700 : teksRedup,
           ),
         ),
       ],
@@ -338,7 +340,7 @@ class _FormUbahProfilState extends State<_FormUbahProfil> {
                 TextFormField(
                   initialValue: email,
                   enabled: false,
-                  style: const TextStyle(color: Colors.black54),
+                  style: TextStyle(color: teksRedup),
                   decoration: _hiasan(
                     '',
                     Icons.mail_outline,
@@ -347,9 +349,9 @@ class _FormUbahProfilState extends State<_FormUbahProfil> {
                   ),
                 ),
                 const SizedBox(height: 6),
-                const Text(
+                Text(
                   'Email tidak dapat diubah.',
-                  style: TextStyle(fontSize: 12, color: Colors.black45),
+                  style: TextStyle(fontSize: 12, color: teksRedup),
                 ),
               ],
             ),
@@ -484,9 +486,9 @@ class AlamatSayaPage extends StatelessWidget {
           } else if (p.galat != null) {
             konten = const _GagalMuat();
           } else if (daftar.isEmpty) {
-            konten = const Center(
+            konten = Center(
               child: Padding(
-                padding: EdgeInsets.all(24),
+                padding: const EdgeInsets.all(24),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -507,7 +509,7 @@ class AlamatSayaPage extends StatelessWidget {
                     Text(
                       'Simpan alamat supaya checkout lebih cepat.',
                       textAlign: TextAlign.center,
-                      style: TextStyle(color: Colors.black54),
+                      style: TextStyle(color: teksRedup),
                     ),
                   ],
                 ),
@@ -621,7 +623,7 @@ class _KartuAlamat extends StatelessWidget {
           const SizedBox(height: 4),
           Text(
             alamat.lengkap,
-            style: const TextStyle(color: Colors.black54, height: 1.4),
+            style: TextStyle(color: teksRedup, height: 1.4),
           ),
           const SizedBox(height: 6),
           Row(

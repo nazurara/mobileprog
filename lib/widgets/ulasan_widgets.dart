@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 import '../data/ulasan_data.dart';
 import '../pages/keranjang_page.dart';
 import 'hover_besar.dart';
@@ -102,7 +104,7 @@ class RingkasUlasan extends StatelessWidget {
       builder: (context, _) {
         final m = UlasanModel.instance;
         final jumlah = m.jumlah(produkId);
-        const gaya = TextStyle(fontSize: 12, color: Colors.black54);
+        final gaya = TextStyle(fontSize: 12, color: teksRedup);
 
         return Wrap(
           alignment: alignment,
@@ -115,7 +117,7 @@ class RingkasUlasan extends StatelessWidget {
               style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
             ),
             if (jumlah > 0) Text('($jumlah)', style: gaya),
-            const Text('·', style: gaya),
+            Text('·', style: gaya),
             Text('Terjual ${_ribu(jumlahTerjual(produkId))}', style: gaya),
           ],
         );
@@ -222,9 +224,9 @@ class _UlasanProdukState extends State<UlasanProduk> {
                       const SizedBox(height: 4),
                       Text(
                         '$jumlah ulasan',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Colors.black54,
+                          color: teksRedup,
                         ),
                       ),
                     ],
@@ -259,7 +261,7 @@ class _UlasanProdukState extends State<UlasanProduk> {
                                     value: jumlah == 0 ? 0 : d[s - 1] / jumlah,
                                     minHeight: 6,
                                     color: _warnaBintang,
-                                    backgroundColor: const Color(0xFFEDE5DE),
+                                    backgroundColor: garisTipis,
                                   ),
                                 ),
                               ),
@@ -269,9 +271,9 @@ class _UlasanProdukState extends State<UlasanProduk> {
                                 child: Text(
                                   '${d[s - 1]}',
                                   textAlign: TextAlign.right,
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 11,
-                                    color: Colors.black54,
+                                    color: teksRedup,
                                   ),
                                 ),
                               ),
@@ -351,7 +353,7 @@ class _UlasanProdukState extends State<UlasanProduk> {
 
             Text(
               'Ulasan dengan komentar · ${terfilter.length}',
-              style: const TextStyle(fontSize: 12, color: Colors.black54),
+              style: TextStyle(fontSize: 12, color: teksRedup),
             ),
             const SizedBox(height: 8),
 
@@ -362,7 +364,7 @@ class _UlasanProdukState extends State<UlasanProduk> {
                 child: Center(
                   child: Text(
                     _teksKosong(),
-                    style: const TextStyle(color: Colors.black54),
+                    style: TextStyle(color: teksRedup),
                   ),
                 ),
               )
@@ -403,9 +405,9 @@ class _KartuUlasan extends StatelessWidget {
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFAF7F4),
+        color: latarLembut,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: const Color(0xFFEDE5DE)),
+        border: Border.all(color: garisTipis),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -462,9 +464,9 @@ class _KartuUlasan extends StatelessWidget {
                     ),
                     Text(
                       _tglPendek(u.waktu),
-                      style: const TextStyle(
+                      style: TextStyle(
                         fontSize: 11,
-                        color: Colors.black45,
+                        color: teksRedup,
                       ),
                     ),
                   ],
@@ -559,9 +561,9 @@ class TombolUlasan extends StatelessWidget {
           return Row(
             mainAxisAlignment: MainAxisAlignment.end,
             children: [
-              const Text(
+              Text(
                 'Ulasanmu  ',
-                style: TextStyle(fontSize: 12, color: Colors.black54),
+                style: TextStyle(fontSize: 12, color: teksRedup),
               ),
               BarisBintang(nilai: u.bintang.toDouble(), ukuran: 18),
             ],
@@ -703,9 +705,9 @@ class _FormUlasanState extends State<_FormUlasan> {
                       ),
                       Text(
                         'Varian: ${widget.item.varian.label}',
-                        style: const TextStyle(
+                        style: TextStyle(
                           fontSize: 12,
-                          color: Colors.black54,
+                          color: teksRedup,
                         ),
                       ),
                     ],
@@ -751,7 +753,7 @@ class _FormUlasanState extends State<_FormUlasan> {
                 _nilai == 0 ? 'Ketuk bintang untuk menilai' : _label[_nilai - 1],
                 style: TextStyle(
                   fontWeight: _nilai == 0 ? FontWeight.normal : FontWeight.w700,
-                  color: _nilai == 0 ? Colors.black45 : tema.colorScheme.primary,
+                  color: _nilai == 0 ? teksRedup : tema.colorScheme.primary,
                 ),
               ),
             ),

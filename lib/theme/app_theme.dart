@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 // =====================================================================
@@ -119,6 +118,11 @@ extension WarnaTemaX on BuildContext {
   bool get modeGelap => Theme.of(this).brightness == Brightness.dark;
 }
 
+/// Nama keluarga huruf (file-nya di assets/fonts, terdaftar di pubspec.yaml).
+/// Huruf disimpan di dalam aplikasi, jadi tidak perlu internet.
+const String hurufJudul = 'Lora';
+const String hurufIsi = 'Inter';
+
 /// Gaya huruf: judul serif (Lora), isi sans (Inter).
 class Huruf {
   Huruf._();
@@ -128,7 +132,8 @@ class Huruf {
     double ukuran, {
     Color? warna,
     FontWeight tebal = FontWeight.w700,
-  }) => GoogleFonts.lora(
+  }) => TextStyle(
+    fontFamily: hurufJudul,
     fontSize: ukuran,
     fontWeight: tebal,
     height: 1.2,
@@ -142,7 +147,8 @@ class Huruf {
     FontWeight tebal = FontWeight.w400,
     double? tinggi,
     double? jarak,
-  }) => GoogleFonts.inter(
+  }) => TextStyle(
+    fontFamily: hurufIsi,
     fontSize: ukuran,
     fontWeight: tebal,
     height: tinggi,
@@ -152,7 +158,8 @@ class Huruf {
 
   /// Label kecil huruf kapital berwarna emas, mis. "KERIPIK • BUKITTINGGI".
   static TextStyle label(BuildContext context, {double ukuran = 10.5}) =>
-      GoogleFonts.inter(
+      TextStyle(
+        fontFamily: hurufIsi,
         fontSize: ukuran,
         fontWeight: FontWeight.w700,
         letterSpacing: 1.1,
@@ -183,9 +190,12 @@ class AppTheme {
           outlineVariant: w.garis,
         );
 
-    final dasar = ThemeData(brightness: b, useMaterial3: true);
-    final teks = GoogleFonts.interTextTheme(dasar.textTheme)
-        .apply(bodyColor: w.teks, displayColor: w.teks);
+    final dasar = ThemeData(
+      brightness: b,
+      useMaterial3: true,
+      fontFamily: hurufIsi,
+    );
+    final teks = dasar.textTheme.apply(bodyColor: w.teks, displayColor: w.teks);
 
     OutlineInputBorder garis(Color c, [double tebal = 1]) => OutlineInputBorder(
       borderRadius: BorderRadius.circular(16),
@@ -195,21 +205,25 @@ class AppTheme {
     return ThemeData(
       useMaterial3: true,
       brightness: b,
+      fontFamily: hurufIsi,
       colorScheme: skema,
       scaffoldBackgroundColor: w.latar,
       canvasColor: w.latar,
       textTheme: teks.copyWith(
-        headlineLarge: GoogleFonts.lora(
+        headlineLarge: TextStyle(
+          fontFamily: hurufJudul,
           fontSize: 30,
           fontWeight: FontWeight.w700,
           color: w.teks,
         ),
-        headlineMedium: GoogleFonts.lora(
+        headlineMedium: TextStyle(
+          fontFamily: hurufJudul,
           fontSize: 26,
           fontWeight: FontWeight.w700,
           color: w.teks,
         ),
-        headlineSmall: GoogleFonts.lora(
+        headlineSmall: TextStyle(
+          fontFamily: hurufJudul,
           fontSize: 22,
           fontWeight: FontWeight.w700,
           color: w.teks,
@@ -223,7 +237,8 @@ class AppTheme {
         scrolledUnderElevation: 2,
         surfaceTintColor: Colors.transparent,
         centerTitle: false,
-        titleTextStyle: GoogleFonts.lora(
+        titleTextStyle: TextStyle(
+          fontFamily: hurufJudul,
           color: Colors.white,
           fontSize: 20,
           fontWeight: FontWeight.w700,
@@ -237,7 +252,8 @@ class AppTheme {
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(16),
           ),
-          textStyle: GoogleFonts.inter(
+          textStyle: TextStyle(
+            fontFamily: hurufIsi,
             fontSize: 15,
             fontWeight: FontWeight.w700,
           ),
@@ -250,7 +266,8 @@ class AppTheme {
             borderRadius: BorderRadius.circular(16),
           ),
           side: BorderSide(color: w.garis, width: 1.2),
-          textStyle: GoogleFonts.inter(
+          textStyle: TextStyle(
+            fontFamily: hurufIsi,
             fontSize: 14,
             fontWeight: FontWeight.w600,
           ),
@@ -259,7 +276,10 @@ class AppTheme {
       textButtonTheme: TextButtonThemeData(
         style: TextButton.styleFrom(
           foregroundColor: w.aksen,
-          textStyle: GoogleFonts.inter(fontWeight: FontWeight.w700),
+          textStyle: TextStyle(
+            fontFamily: hurufIsi,
+            fontWeight: FontWeight.w700,
+          ),
         ),
       ),
       cardTheme: CardThemeData(
@@ -277,7 +297,8 @@ class AppTheme {
         checkmarkColor: Colors.white,
         shape: const StadiumBorder(),
         side: BorderSide.none,
-        labelStyle: GoogleFonts.inter(
+        labelStyle: TextStyle(
+          fontFamily: hurufIsi,
           fontSize: 12.5,
           fontWeight: FontWeight.w600,
           color: w.teks,
@@ -290,7 +311,11 @@ class AppTheme {
       inputDecorationTheme: InputDecorationTheme(
         filled: true,
         fillColor: w.kartu,
-        hintStyle: GoogleFonts.inter(color: w.teksLembut, fontSize: 14),
+        hintStyle: TextStyle(
+          fontFamily: hurufIsi,
+          color: w.teksLembut,
+          fontSize: 14,
+        ),
         contentPadding: const EdgeInsets.symmetric(
           horizontal: 18,
           vertical: 17,
@@ -322,7 +347,7 @@ class AppTheme {
       snackBarTheme: SnackBarThemeData(
         behavior: SnackBarBehavior.floating,
         backgroundColor: const Color(0xFF3A1A22),
-        contentTextStyle: GoogleFonts.inter(color: Colors.white),
+        contentTextStyle: TextStyle(fontFamily: hurufIsi, color: Colors.white),
         actionTextColor: WM.emasMuda,
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
       ),
@@ -375,3 +400,16 @@ class TemaModel extends ChangeNotifier {
     }
   }
 }
+
+// =====================================================================
+//  WARNA UNTUK HALAMAN LAMA (tanpa context)
+//  Ikut pilihan Terang/Gelap di TemaModel.
+// =====================================================================
+WarnaTema get _aktif =>
+    TemaModel.instance.gelap ? WarnaTema.gelap : WarnaTema.terang;
+Color get latarHalaman => _aktif.latar;
+Color get latarKartu => _aktif.kartu;
+Color get latarLembut => _aktif.lembut;
+Color get garisTipis => _aktif.garis;
+Color get teksUtama => _aktif.teks;
+Color get teksRedup => _aktif.teksLembut;
