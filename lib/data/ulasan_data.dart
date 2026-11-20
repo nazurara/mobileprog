@@ -44,32 +44,34 @@ class Ulasan {
 
 /// Jumlah penilaian awal per produk (kunci = id produk): [1★, 2★, 3★, 4★, 5★].
 const Map<int, List<int>> _distribusiDasar = {
-  1: [3, 2, 9, 40, 120],
-  2: [2, 1, 7, 28, 70],
-  3: [1, 3, 8, 25, 52],
-  4: [4, 3, 10, 38, 110],
-  5: [2, 2, 6, 22, 48],
-  6: [1, 2, 8, 30, 66],
-  7: [1, 1, 5, 18, 39],
-  8: [2, 1, 4, 15, 30],
-  9: [0, 1, 3, 12, 41],
-  10: [1, 1, 6, 20, 35],
-  11: [0, 0, 1, 2, 4],
+  1: [1, 0, 2, 6, 119], // Sanjai Balado      -> 4,9 (128)
+  2: [1, 1, 3, 15, 60], // Sanjai Original
+  3: [1, 2, 4, 18, 45], // Kerupuk Jangek
+  4: [0, 1, 1, 6, 88], // Rendang Daging      -> 4,9 (96)
+  5: [1, 1, 3, 14, 41], // Dendeng Batokok
+  6: [1, 2, 6, 22, 49], // Bolu Kemojo
+  7: [1, 1, 4, 16, 38], // Karak Kaliang
+  8: [0, 1, 2, 8, 63], // Kawa Daun           -> 4,8 (74)
+  9: [0, 0, 0, 1, 31], // Songket Pandai Sikek -> 5,0 (32)
+  10: [1, 1, 5, 18, 35], // Gantungan Kunci
+  12: [0, 1, 1, 7, 54], // Arai Pinang        -> 4,8 (63)
+  13: [0, 0, 1, 3, 41], // Anyaman Pandan     -> 4,9 (45)
 };
 
 /// Jumlah terjual awal per produk.
 const Map<int, int> _terjualDasar = {
-  1: 520,
+  1: 540,
   2: 310,
   3: 190,
-  4: 410,
+  4: 312,
   5: 160,
   6: 280,
   7: 150,
-  8: 120,
-  9: 95,
+  8: 226,
+  9: 58,
   10: 210,
-  11: 12,
+  12: 184,
+  13: 97,
 };
 
 class _Contoh {
@@ -88,7 +90,7 @@ class _Contoh {
 // ---------------------------------------------------------------------
 
 const Map<String, List<_Contoh>> _contohPerKategori = {
-  'Keripik & Kerupuk': [
+  'Keripik': [
     _Contoh(
       'Nadia R.',
       5,
@@ -150,7 +152,7 @@ const Map<String, List<_Contoh>> _contohPerKategori = {
       'Kecewa, kerupuknya alot dan tidak renyah sama sekali.',
     ),
   ],
-  'Lauk Kemasan': [
+  'Makanan': [
     _Contoh(
       'Nadia R.',
       5,
@@ -212,7 +214,7 @@ const Map<String, List<_Contoh>> _contohPerKategori = {
       'Kecewa, rasanya hambar dan tidak seperti yang saya harapkan.',
     ),
   ],
-  'Kue & Camilan': [
+  'Camilan': [
     _Contoh(
       'Nadia R.',
       5,
@@ -394,67 +396,66 @@ const Map<String, List<_Contoh>> _contohPerKategori = {
       'Kecewa, kualitasnya tidak sebanding dengan harganya.',
     ),
   ],
-  'Hewan': [
-    _Contoh('Zahra R.K.', 5, 'Gagah banget Kerbaunya, Langganan saya ini😘'),
+  'Pakaian': [
+    _Contoh(
+      'Sari M.',
+      5,
+      'Tenunannya rapi, warna marunnya anggun bana. Dipakai untuk baralek, banyak yang bertanya.',
+    ),
     _Contoh(
       'Nadia R.',
       5,
-      'Gagah dan sehat, tanduknya bagus. Anak-anak senang sekali!',
-    ),
-    _Contoh(
-      'Budi S.',
-      5,
-      'Sesuai deskripsi, jinak dan mudah diajak jalan. Pengirimannya profesional.',
+      'Benang emasnya berkilau halus, tidak norak. Sangat layak untuk harganya.',
     ),
     _Contoh(
       'Rina M.',
       5,
-      'Kerbau Minang asli, badannya kekar. Cocok untuk acara adat keluarga.',
+      'Dikirim dalam kotak rapi dengan kertas minyak. Terasa sekali dibuat dengan hati.',
     ),
     _Contoh(
       'Dedi K.',
       5,
-      'Penjual ramah dan kerbaunya benar-benar bisa diajak main kalau bosan. Mantap!',
+      'Hadiah untuk Ibu, beliau sampai terharu. Motif pucuk rabuangnya cantik.',
     ),
     _Contoh(
       'Sari W.',
       4,
-      'Bagus dan sehat, hanya saja sampainya lebih lama dari estimasi.',
+      'Bagus dan sesuai foto, warnanya sedikit lebih gelap di bawah lampu.',
     ),
     _Contoh(
       'Andre P.',
       4,
-      'Kondisinya prima, tapi ukurannya sedikit di bawah perkiraan saya.',
+      'Kainnya tebal dan jatuh. Pengiriman agak lama, tapi aman.',
     ),
     _Contoh(
       'Mega L.',
       4,
-      'Sehat dan jinak. Proses serah terimanya perlu dijelaskan lebih rinci.',
+      'Cantik. Semoga nanti ada pilihan ukuran yang lebih panjang.',
     ),
     _Contoh(
       'Hendra T.',
       3,
-      'Lumayan, tapi ternyata butuh banyak makan. Saya belum siap.',
+      'Bagus, tapi ada sedikit benang yang terangkat di bagian tepi.',
     ),
     _Contoh(
       'Wulan A.',
       3,
-      'Bagus, tapi ternyata terlalu besar untuk halaman rumah saya.',
+      'Warnanya agak berbeda dari foto, tapi kualitas tenunnya baik.',
     ),
     _Contoh(
       'Fajar N.',
       2,
-      'Ongkos kirimnya mahal sekali, hampir seperti beli satu kerbau lagi.',
+      'Kemasannya kurang tebal untuk barang semahal ini.',
     ),
     _Contoh(
       'Lisa H.',
       2,
-      'Terlambat tiba dan tampak lelah setelah perjalanan jauh.',
+      'Pengiriman terlambat beberapa hari tanpa kabar.',
     ),
     _Contoh(
       'Irfan G.',
       1,
-      'Kecewa, ternyata tidak muat masuk garasi. Harusnya ada peringatan ukuran.',
+      'Ukurannya tidak sesuai kebutuhan saya. Sebaiknya ukuran ditulis lebih jelas.',
     ),
   ],
 };

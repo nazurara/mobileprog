@@ -1,50 +1,79 @@
 import 'package:flutter/material.dart';
 
 import '../data/favorit_data.dart';
+import '../theme/app_theme.dart';
 
-/// Tombol hati bulat putih. Ditaruh di atas foto produk.
-class TombolFavorit extends StatelessWidget {
+/// Tombol hati bulat putih di atas foto produk.
+/// Saat ditekan: hati "meletup" (membesar lalu kembali) dan berganti warna.
+class TombolFavorit extends StatefulWidget {
   final int produkId;
   final double ukuran;
 
   const TombolFavorit({super.key, required this.produkId, this.ukuran = 36});
 
   @override
+  State<TombolFavorit> createState() => _TombolFavoritState();
+}
+
+class _TombolFavoritState extends State<TombolFavorit>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 420),
+  );
+
+  late final Animation<double> _skala = TweenSequence<double>([
+    TweenSequenceItem(tween: Tween(begin: 1, end: 1.35), weight: 35),
+    TweenSequenceItem(tween: Tween(begin: 1.35, end: 0.9), weight: 30),
+    TweenSequenceItem(tween: Tween(begin: 0.9, end: 1), weight: 35),
+  ]).animate(CurvedAnimation(parent: _c, curve: Curves.easeOut));
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
+  }
+
+  void _tekan() {
+    FavoritModel.instance.toggle(widget.produkId);
+    _c.forward(from: 0);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final u = widget.ukuran;
+
     return ListenableBuilder(
       listenable: FavoritModel.instance,
       builder: (context, _) {
-        final aktif = FavoritModel.instance.adalah(produkId);
+        final aktif = FavoritModel.instance.adalah(widget.produkId);
 
         return Tooltip(
-          message: aktif ? 'Hapus dari favorit' : 'Tambah ke favorit',
+          message: aktif ? 'Hapus dari favorit' : 'Simpan ke favorit',
           child: MouseRegion(
             cursor: SystemMouseCursors.click,
             child: GestureDetector(
-              onTap: () => FavoritModel.instance.toggle(produkId),
+              onTap: _tekan,
               child: Container(
-                width: ukuran,
-                height: ukuran,
+                width: u,
+                height: u,
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: Colors.white.withValues(alpha: 0.95),
                   shape: BoxShape.circle,
                   boxShadow: [
                     BoxShadow(
-                      color: Colors.black.withValues(alpha: 0.15),
+                      color: Colors.black.withValues(alpha: 0.12),
                       blurRadius: 8,
                       offset: const Offset(0, 2),
                     ),
                   ],
                 ),
-                child: AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 250),
-                  transitionBuilder: (child, anim) =>
-                      ScaleTransition(scale: anim, child: child),
+                child: ScaleTransition(
+                  scale: _skala,
                   child: Icon(
                     aktif ? Icons.favorite : Icons.favorite_border,
-                    key: ValueKey(aktif),
-                    size: ukuran * 0.55,
-                    color: aktif ? const Color(0xFF8B1E2D) : Colors.black54,
+                    size: u * 0.56,
+                    color: WM.marun,
                   ),
                 ),
               ),

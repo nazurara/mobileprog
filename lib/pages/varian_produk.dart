@@ -28,64 +28,30 @@ class PilihanVarian {
 }
 
 const Map<int, List<Varian>> _varianProduk = {
-  // 1 - Keripik Sanjai Balado
-  1: [
-    Varian('250 gram', 35000),
-    Varian('500 gram', 67000),
-    Varian('1 kg', 130000),
-  ],
-  // 2 - Keripik Sanjai Original
-  2: [
-    Varian('250 gram', 30000),
-    Varian('500 gram', 57000),
-    Varian('1 kg', 110000),
-  ],
+  // 1 - Sanjai Balado (Dapur Uni Rani)
+  1: [Varian('250 g', 38000), Varian('500 g', 72000)],
+  // 2 - Sanjai Original
+  2: [Varian('250 g', 33000), Varian('500 g', 62000)],
   // 3 - Kerupuk Jangek
-  3: [
-    Varian('200 gram', 25000),
-    Varian('500 gram', 59000),
-    Varian('1 kg', 115000),
-  ],
-  // 4 - Rendang Daging Kemasan
-  4: [
-    Varian('250 gram', 85000),
-    Varian('500 gram', 165000),
-    Varian('1 kg', 320000),
-  ],
+  3: [Varian('200 g', 27000), Varian('500 g', 64000)],
+  // 4 - Rendang Daging (Rumah Rendang Amak)
+  4: [Varian('250 g', 85000), Varian('500 g', 165000)],
   // 5 - Dendeng Batokok
-  5: [
-    Varian('200 gram', 70000),
-    Varian('500 gram', 170000),
-    Varian('1 kg', 330000),
-  ],
-  // 6 - Bolu Kemojo
-  6: [Varian('Isi 6', 22000), Varian('Isi 12', 40000), Varian('Isi 24', 76000)],
+  5: [Varian('200 g', 70000), Varian('500 g', 170000)],
+  // 6 - Bolu Kemojo (Kue Tradisi Uni Ema)
+  6: [Varian('Isi 12', 40000), Varian('Isi 24', 76000)],
   // 7 - Karak Kaliang
-  7: [
-    Varian('200 gram', 28000),
-    Varian('500 gram', 66000),
-    Varian('1 kg', 128000),
-  ],
-  // 8 - Kopi Kawa Daun
-  8: [
-    Varian('100 gram', 45000),
-    Varian('250 gram', 105000),
-    Varian('500 gram', 200000),
-  ],
-  // 9 - Songket Minang (Selendang)
-  9: [
-    Varian('Motif Sederhana', 250000),
-    Varian('Motif Sedang', 350000),
-    Varian('Motif Lengkap (Benang Emas)', 500000),
-  ],
-  // 10 - Gantungan Kunci Rumah Gadang
+  7: [Varian('200 g', 28000), Varian('500 g', 66000)],
+  // 8 - Kawa Daun (Kawa Daun Aia Angek)
+  8: [Varian('100 g', 28000), Varian('200 g', 52000)],
+  // 9 - Songket Pandai Sikek (Tenun Puti Minang) - pilihan warna
+  9: [Varian('Marun', 475000), Varian('Hitam', 475000)],
+  // 10 - Gantungan Kunci Rumah Gadang (Pandan Lubuak)
   10: [Varian('Satuan', 15000), Varian('Isi 3', 42000), Varian('Isi 6', 80000)],
-  // 11 - Kerbau Khas Minang
-  11: [
-    Varian('Kerbau Muda', 35000000),
-    Varian('Kerbau Dewasa', 45000000),
-    Varian('Kerbau Jantan Besar', 65000000),
-  ],
+  // 12 - Arai Pinang (Kue Tradisi Uni Ema)
+  12: [Varian('200 g', 32000), Varian('400 g', 60000)],
+  // 13 - Anyaman Pandan (Pandan Lubuak) - pilihan warna
+  13: [Varian('Natural', 125000), Varian('Merah', 125000)],
 };
 
 /// Daftar ukuran + harga untuk satu produk.

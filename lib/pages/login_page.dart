@@ -1,21 +1,18 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
-import '../main.dart' show TokoPage;
 import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
+import '../widgets/tekan.dart';
+import 'app_shell.dart' show tabToko;
 
 // =====================================================================
 //  HALAMAN MASUK / DAFTAR
-//  - Layar lebar (Chrome/tablet): panel merek di kiri, form di kanan.
-//  - Layar sempit (HP): header merek di atas, form di bawahnya.
-//  Setelah berhasil masuk (atau pilih tamu), langsung ke katalog toko.
+//  - HP     : foto rumah gadang di atas, lembar form melengkung di bawah.
+//  - Lebar  : foto penuh di kiri, form di kanan.
+//  Setelah berhasil masuk / daftar / pilih tamu, gerbang aplikasi di
+//  main.dart otomatis menampilkan Beranda.
 // =====================================================================
-
-const Color _marun = Color(0xFF8B1E2D);
-const Color _marunTua = Color(0xFF5E1520);
-const Color _emas = Color(0xFFB8860B);
-const Color _emasMuda = Color(0xFFF3E2B3);
-const Color _krem = Color(0xFFF7F2EE);
 
 class LoginPage extends StatefulWidget {
   /// true = langsung tampil sebagai form Daftar.
@@ -48,21 +45,23 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  /// Ke katalog toko, dan buang semua halaman login di belakangnya.
-  void _keKatalog() {
-    Navigator.pushAndRemoveUntil(
-      context,
-      MaterialPageRoute(
-        settings: const RouteSettings(name: '/toko'),
-        builder: (_) => const TokoPage(),
-      ),
-      (r) => r.isFirst,
-    );
+  /// Kembali ke halaman paling bawah (gerbang), yang kini menampilkan toko.
+  void _keToko() {
+    tabToko.value = 0;
+    Navigator.of(context).popUntil((r) => r.isFirst);
   }
 
   void _lanjutTamu() {
     AuthService.instance.lanjutSebagaiTamu();
-    _keKatalog();
+    _keToko();
+  }
+
+  void _gantiMode() {
+    setState(() {
+      _daftar = !_daftar;
+      _galat = null;
+    });
+    _kunci.currentState?.reset();
   }
 
   String? _cekSandiBaru(String s) {
@@ -72,30 +71,8 @@ class _LoginPageState extends State<LoginPage> {
     return null;
   }
 
-  Widget _syarat(String teks, bool ok) {
-    return Padding(
-      padding: const EdgeInsets.only(top: 4),
-      child: Row(
-        children: [
-          Icon(
-            ok ? Icons.check_circle : Icons.radio_button_unchecked,
-            size: 16,
-            color: ok ? Colors.green.shade600 : Colors.black26,
-          ),
-          const SizedBox(width: 6),
-          Text(
-            teks,
-            style: TextStyle(
-              fontSize: 12.5,
-              color: ok ? Colors.green.shade700 : Colors.black45,
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   Future<void> _kirim() async {
+    FocusScope.of(context).unfocus();
     if (!_kunci.currentState!.validate()) return;
     setState(() {
       _memproses = true;
@@ -114,7 +91,7 @@ class _LoginPageState extends State<LoginPage> {
         await auth.masuk(_email.text, _sandi.text);
       }
       if (!mounted) return;
-      _keKatalog();
+      _keToko();
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
       setState(() {
@@ -155,354 +132,393 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
-  // ----- Gaya kolom isian -----
+  @override
+  Widget build(BuildContext context) {
+    final lebar = MediaQuery.sizeOf(context).width >= 860;
 
-  OutlineInputBorder _garis(Color warna, [double tebal = 1]) {
-    return OutlineInputBorder(
-      borderRadius: BorderRadius.circular(14),
-      borderSide: BorderSide(color: warna, width: tebal),
-    );
+    return Scaffold(body: lebar ? _tataLebar() : _tataHp());
   }
 
-  InputDecoration _hiasan(String hint, IconData ikon, {Widget? akhir}) {
-    return InputDecoration(
-      hintText: hint,
-      hintStyle: const TextStyle(color: Colors.black38, fontSize: 14),
-      prefixIcon: Icon(ikon, size: 20, color: Colors.black45),
-      suffixIcon: akhir,
-      filled: true,
-      fillColor: Colors.white,
-      contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 14),
-      border: _garis(const Color(0xFFE6DCD2)),
-      enabledBorder: _garis(const Color(0xFFE6DCD2)),
-      focusedBorder: _garis(_marun, 1.6),
-      errorBorder: _garis(Colors.red.shade400),
-      focusedErrorBorder: _garis(Colors.red.shade400, 1.6),
-    );
-  }
+  // ----- Tata letak HP -----
+  Widget _tataHp() {
+    final w = context.wm;
+    final tinggiLayar = MediaQuery.sizeOf(context).height;
+    final tinggiFoto = (tinggiLayar * 0.42).clamp(300.0, 420.0);
 
-  Widget _label(String teks) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Text(
-        teks,
-        style: const TextStyle(
-          fontSize: 13,
-          fontWeight: FontWeight.w700,
-          color: _marunTua,
-        ),
-      ),
-    );
-  }
-
-  /// Tab pil "Masuk | Daftar".
-  Widget _tabMode() {
-    Widget tab(String teks, bool aktif, VoidCallback onTap) {
-      return Expanded(
-        child: MouseRegion(
-          cursor: SystemMouseCursors.click,
-          child: GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: _memproses ? null : onTap,
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 220),
-              curve: Curves.easeOut,
-              height: 44,
-              alignment: Alignment.center,
+    return SingleChildScrollView(
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      child: Stack(
+        children: [
+          SizedBox(
+            height: tinggiFoto + 40,
+            width: double.infinity,
+            child: const _FotoPembuka(),
+          ),
+          Padding(
+            padding: EdgeInsets.only(top: tinggiFoto),
+            child: Container(
               decoration: BoxDecoration(
-                color: aktif ? _marun : Colors.transparent,
-                borderRadius: BorderRadius.circular(26),
+                color: w.latar,
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(34),
+                ),
               ),
-              child: Text(
-                teks,
-                style: TextStyle(
-                  fontWeight: FontWeight.w700,
-                  fontSize: 14,
-                  color: aktif ? Colors.white : _marunTua,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  children: [
+                    const SizedBox(height: 18),
+                    const _BarisWajik(),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                      child: _form(),
+                    ),
+                  ],
                 ),
               ),
             ),
           ),
-        ),
-      );
-    }
-
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: _emas.withValues(alpha: 0.4)),
+          // Teks di atas foto
+          Positioned(
+            left: 22,
+            right: 22,
+            top: tinggiFoto - 150,
+            child: const _TeksPembuka(ukuran: 30),
+          ),
+        ],
       ),
+    );
+  }
+
+  // ----- Tata letak tablet/laptop -----
+  Widget _tataLebar() {
+    return Row(
+      children: [
+        Expanded(
+          flex: 6,
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              const _FotoPembuka(),
+              Positioned(
+                left: 48,
+                top: 40,
+                child: Image.asset(
+                  'assets/images/logo_warung_minang.png',
+                  height: 70,
+                  color: Colors.white,
+                  errorBuilder: (_, _, _) => const SizedBox(),
+                ),
+              ),
+              const Positioned(
+                left: 48,
+                right: 48,
+                bottom: 56,
+                child: _TeksPembuka(ukuran: 44),
+              ),
+            ],
+          ),
+        ),
+        Expanded(
+          flex: 5,
+          child: Center(
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 420),
+                child: _form(),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  // ----- Form -----
+  Widget _label(String teks) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Text(teks, style: Huruf.isi(context, 13, tebal: FontWeight.w700)),
+  );
+
+  Widget _syarat(String teks, bool ok) {
+    final w = context.wm;
+    return Padding(
+      padding: const EdgeInsets.only(top: 4),
       child: Row(
         children: [
-          tab('Masuk', !_daftar, () {
-            setState(() {
-              _daftar = false;
-              _galat = null;
-            });
-          }),
-          tab('Daftar', _daftar, () {
-            setState(() {
-              _daftar = true;
-              _galat = null;
-            });
-          }),
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Icon(
+              ok ? Icons.check_circle : Icons.radio_button_unchecked,
+              key: ValueKey(ok),
+              size: 16,
+              color: ok ? w.hijau : w.teksLembut,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            teks,
+            style: Huruf.isi(context, 12.5, warna: ok ? w.hijau : w.teksLembut),
+          ),
         ],
       ),
     );
   }
 
   Widget _form() {
-    return ConstrainedBox(
-      constraints: const BoxConstraints(maxWidth: 420),
+    final w = context.wm;
+
+    return _MasukHalus(
       child: Form(
         key: _kunci,
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            _tabMode(),
-            const SizedBox(height: 28),
-            Text(
-              _daftar ? 'Buat akun baru' : 'Selamat datang kembali',
-              style: const TextStyle(
-                fontSize: 26,
-                fontWeight: FontWeight.w800,
-                color: _marunTua,
-              ),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              _daftar
-                  ? 'Daftar agar riwayat pesanan dan alamatmu tersimpan.'
-                  : 'Masuk untuk melihat riwayat pesanan dan alamatmu.',
-              style: const TextStyle(color: Colors.black54, height: 1.4),
-            ),
-            const SizedBox(height: 24),
-
-            // Kolom nama hanya muncul saat mendaftar.
-            AnimatedSize(
-              duration: const Duration(milliseconds: 250),
-              curve: Curves.easeOut,
-              alignment: Alignment.topCenter,
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  if (_daftar) ...[
-                    _label('Nama lengkap'),
-                    TextFormField(
-                      controller: _nama,
-                      textCapitalization: TextCapitalization.words,
-                      validator: (v) => (v == null || v.trim().isEmpty)
-                          ? 'Nama wajib diisi'
-                          : null,
-                      decoration: _hiasan(
-                        'Contoh: Siti Rahma',
-                        Icons.person_outline,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 260),
+                child: Column(
+                  key: ValueKey(_daftar),
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      _daftar ? 'Jadi sanak baru' : 'Salamaik datang!',
+                      style: Huruf.judul(context, 30),
+                    ),
+                    const SizedBox(height: 8),
+                    Text(
+                      _daftar
+                          ? 'Daftar supaya pesanan, alamat, dan favoritmu '
+                                'tersimpan.'
+                          : 'Rindu kampung? Bawa pulang rasanya.\n'
+                                'Masuk untuk mulai berbelanja.',
+                      style: Huruf.isi(
+                        context,
+                        14,
+                        warna: w.teksLembut,
+                        tinggi: 1.45,
                       ),
                     ),
-                    const SizedBox(height: 16),
                   ],
+                ),
+              ),
+              const SizedBox(height: 24),
+
+              // Kolom nama hanya saat mendaftar.
+              AnimatedSize(
+                duration: const Duration(milliseconds: 260),
+                curve: Curves.easeOutCubic,
+                alignment: Alignment.topCenter,
+                child: _daftar
+                    ? Padding(
+                        padding: const EdgeInsets.only(bottom: 16),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _label('Nama lengkap'),
+                            TextFormField(
+                              controller: _nama,
+                              textCapitalization: TextCapitalization.words,
+                              autofillHints: const [AutofillHints.name],
+                              validator: (v) => (v == null || v.trim().isEmpty)
+                                  ? 'Nama wajib diisi'
+                                  : null,
+                              decoration: const InputDecoration(
+                                hintText: 'Contoh: Aisyah Putri',
+                              ),
+                            ),
+                          ],
+                        ),
+                      )
+                    : const SizedBox(width: double.infinity),
+              ),
+
+              _label('Email'),
+              TextFormField(
+                controller: _email,
+                keyboardType: TextInputType.emailAddress,
+                autofillHints: const [AutofillHints.email],
+                textInputAction: TextInputAction.next,
+                validator: (v) => _polaEmail.hasMatch((v ?? '').trim())
+                    ? null
+                    : 'Masukkan email yang valid',
+                decoration: const InputDecoration(hintText: 'nama@email.com'),
+              ),
+              const SizedBox(height: 16),
+
+              _label('Kata sandi'),
+              TextFormField(
+                controller: _sandi,
+                obscureText: !_lihatSandi,
+                autofillHints: [
+                  _daftar ? AutofillHints.newPassword : AutofillHints.password,
                 ],
-              ),
-            ),
-
-            _label('Email'),
-            TextFormField(
-              controller: _email,
-              keyboardType: TextInputType.emailAddress,
-              autofillHints: const [AutofillHints.email],
-              validator: (v) => _polaEmail.hasMatch((v ?? '').trim())
-                  ? null
-                  : 'Masukkan email yang valid',
-              decoration: _hiasan('nama@email.com', Icons.mail_outline),
-            ),
-            const SizedBox(height: 16),
-
-            _label('Kata sandi'),
-            TextFormField(
-              controller: _sandi,
-              obscureText: !_lihatSandi,
-              onChanged: (_) => setState(() {}),
-              onFieldSubmitted: (_) => _memproses ? null : _kirim(),
-              validator: (v) {
-                final s = v ?? '';
-                if (!_daftar) {
-                  return s.isEmpty ? 'Kata sandi wajib diisi' : null;
-                }
-                return _cekSandiBaru(s);
-              },
-              decoration: _hiasan(
-                _daftar ? 'Buat kata sandi yang kuat' : 'Masukkan kata sandi',
-                Icons.lock_outline,
-                akhir: IconButton(
-                  tooltip: _lihatSandi ? 'Sembunyikan' : 'Tampilkan',
-                  icon: Icon(
-                    _lihatSandi
-                        ? Icons.visibility_off_outlined
-                        : Icons.visibility_outlined,
-                    size: 20,
+                onChanged: (_) => setState(() {}),
+                onFieldSubmitted: (_) => _memproses ? null : _kirim(),
+                validator: (v) {
+                  final s = v ?? '';
+                  if (!_daftar) {
+                    return s.isEmpty ? 'Kata sandi wajib diisi' : null;
+                  }
+                  return _cekSandiBaru(s);
+                },
+                decoration: InputDecoration(
+                  hintText: _daftar
+                      ? 'Buat kata sandi yang kuat'
+                      : 'Masukkan kata sandi',
+                  suffixIcon: IconButton(
+                    tooltip: _lihatSandi ? 'Sembunyikan' : 'Tampilkan',
+                    icon: Icon(
+                      _lihatSandi
+                          ? Icons.visibility_off_outlined
+                          : Icons.visibility_outlined,
+                      size: 21,
+                      color: w.teksLembut,
+                    ),
+                    onPressed: () => setState(() => _lihatSandi = !_lihatSandi),
                   ),
-                  onPressed: () => setState(() => _lihatSandi = !_lihatSandi),
-                ),
-              ),
-            ),
-
-            if (!_daftar)
-              Align(
-                alignment: Alignment.centerRight,
-                child: TextButton(
-                  onPressed: _memproses ? null : _lupaSandi,
-                  child: const Text('Lupa kata sandi?'),
-                ),
-              )
-            else
-              Padding(
-                padding: const EdgeInsets.only(top: 8, bottom: 8),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    _syarat('Minimal 8 karakter', _sandi.text.length >= 8),
-                    _syarat(
-                      'Mengandung huruf',
-                      RegExp(r'[A-Za-z]').hasMatch(_sandi.text),
-                    ),
-                    _syarat(
-                      'Mengandung angka',
-                      RegExp(r'\d').hasMatch(_sandi.text),
-                    ),
-                  ],
                 ),
               ),
 
-            if (_galat != null) ...[
-              Container(
-                padding: const EdgeInsets.all(12),
-                decoration: BoxDecoration(
-                  color: Colors.red.shade50,
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(color: Colors.red.shade100),
-                ),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              AnimatedSize(
+                duration: const Duration(milliseconds: 220),
+                alignment: Alignment.topCenter,
+                child: _daftar
+                    ? Padding(
+                        padding: const EdgeInsets.only(top: 8, bottom: 12),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            _syarat(
+                              'Minimal 8 karakter',
+                              _sandi.text.length >= 8,
+                            ),
+                            _syarat(
+                              'Mengandung huruf',
+                              RegExp(r'[A-Za-z]').hasMatch(_sandi.text),
+                            ),
+                            _syarat(
+                              'Mengandung angka',
+                              RegExp(r'\d').hasMatch(_sandi.text),
+                            ),
+                          ],
+                        ),
+                      )
+                    : Align(
+                        alignment: Alignment.centerRight,
+                        child: TextButton(
+                          onPressed: _memproses ? null : _lupaSandi,
+                          child: const Text('Lupa kata sandi?'),
+                        ),
+                      ),
+              ),
+
+              // Pesan galat (muncul dengan animasi).
+              AnimatedSwitcher(
+                duration: const Duration(milliseconds: 220),
+                child: _galat == null
+                    ? const SizedBox(width: double.infinity)
+                    : Container(
+                        key: ValueKey(_galat),
+                        margin: const EdgeInsets.only(bottom: 12, top: 4),
+                        padding: const EdgeInsets.all(12),
+                        decoration: BoxDecoration(
+                          color: Colors.red.withValues(alpha: 0.08),
+                          borderRadius: BorderRadius.circular(14),
+                          border: Border.all(
+                            color: Colors.red.withValues(alpha: 0.2),
+                          ),
+                        ),
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Icon(
+                              Icons.error_outline,
+                              size: 18,
+                              color: Colors.red.shade700,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                _galat!,
+                                style: Huruf.isi(
+                                  context,
+                                  13,
+                                  warna: Colors.red.shade700,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+              ),
+
+              const SizedBox(height: 6),
+              TombolUtama(
+                teks: _daftar ? 'Buat akun' : 'Masuk',
+                memuat: _memproses,
+                onPressed: _kirim,
+              ),
+              const SizedBox(height: 18),
+
+              // Belum punya akun? Daftar di sini
+              Center(
+                child: Wrap(
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Icon(
-                      Icons.error_outline,
-                      size: 18,
-                      color: Colors.red.shade700,
+                    Text(
+                      _daftar ? 'Sudah punya akun?  ' : 'Belum punya akun?  ',
+                      style: Huruf.isi(context, 13.5, warna: w.teksLembut),
                     ),
-                    const SizedBox(width: 8),
-                    Expanded(
+                    Tekan(
+                      onTap: _memproses ? null : _gantiMode,
                       child: Text(
-                        _galat!,
-                        style: TextStyle(
-                          color: Colors.red.shade800,
-                          fontSize: 13,
+                        _daftar ? 'Masuk di sini' : 'Daftar di sini',
+                        style: Huruf.isi(
+                          context,
+                          13.5,
+                          warna: w.aksen,
+                          tebal: FontWeight.w700,
                         ),
                       ),
                     ),
                   ],
                 ),
               ),
-              const SizedBox(height: 12),
-            ],
+              const SizedBox(height: 18),
 
-            const SizedBox(height: 4),
-            FilledButton(
-              onPressed: _memproses ? null : _kirim,
-              style: FilledButton.styleFrom(
-                backgroundColor: _marun,
-                minimumSize: const Size.fromHeight(54),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              child: _memproses
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Colors.white,
-                      ),
-                    )
-                  : Text(_daftar ? 'Buat Akun' : 'Masuk'),
-            ),
-
-            const SizedBox(height: 20),
-            const Row(
-              children: [
-                Expanded(child: Divider()),
-                Padding(
-                  padding: EdgeInsets.symmetric(horizontal: 12),
-                  child: Text(
-                    'atau',
-                    style: TextStyle(color: Colors.black45, fontSize: 12.5),
+              // Tamu
+              Row(
+                children: [
+                  const Expanded(child: Divider()),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    child: Text(
+                      'atau',
+                      style: Huruf.isi(context, 12, warna: w.teksLembut),
+                    ),
                   ),
-                ),
-                Expanded(child: Divider()),
-              ],
-            ),
-            const SizedBox(height: 20),
-
-            OutlinedButton.icon(
-              onPressed: _memproses ? null : _lanjutTamu,
-              icon: const Icon(Icons.shopping_bag_outlined, size: 20),
-              label: const Text('Lanjut sebagai Tamu'),
-              style: OutlinedButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-                foregroundColor: _marun,
-                side: BorderSide(color: _emas.withValues(alpha: 0.7)),
+                  const Expanded(child: Divider()),
+                ],
               ),
-            ),
-            const SizedBox(height: 8),
-            const Text(
-              'Sebagai tamu, riwayat pesanan dan alamat tidak tersimpan.',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 12, color: Colors.black45),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final lebar = MediaQuery.of(context).size.width >= 900;
-
-    if (lebar) {
-      return Scaffold(
-        backgroundColor: _krem,
-        body: Row(
-          children: [
-            const Expanded(flex: 5, child: _PanelMerek(ringkas: false)),
-            Expanded(
-              flex: 4,
-              child: Center(
-                child: SingleChildScrollView(
-                  padding: const EdgeInsets.all(32),
-                  child: _form(),
-                ),
+              const SizedBox(height: 14),
+              TombolUtama(
+                teks: 'Lihat-lihat dulu sebagai tamu',
+                ikon: Icons.storefront_outlined,
+                sekunder: true,
+                tinggi: 50,
+                onPressed: _memproses ? null : _lanjutTamu,
               ),
-            ),
-          ],
-        ),
-      );
-    }
-
-    return Scaffold(
-      backgroundColor: _krem,
-      body: SingleChildScrollView(
-        child: Column(
-          children: [
-            const _PanelMerek(ringkas: true),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(24, 28, 24, 32),
-              child: Center(child: _form()),
-            ),
-          ],
+              const SizedBox(height: 18),
+              Text(
+                'Dengan masuk, kamu menyetujui Syarat & Privasi.',
+                textAlign: TextAlign.center,
+                style: Huruf.isi(context, 11.5, warna: w.teksLembut),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -510,223 +526,149 @@ class _LoginPageState extends State<LoginPage> {
 }
 
 // ---------------------------------------------------------------------
-//  PANEL MEREK (kiri di layar lebar, header di layar sempit)
+//  KOMPONEN
 // ---------------------------------------------------------------------
 
-class _PanelMerek extends StatelessWidget {
-  /// true = versi ringkas untuk layar HP.
-  final bool ringkas;
+/// Foto rumah gadang yang perlahan membesar (efek "Ken Burns"),
+/// dengan gradasi gelap supaya teks putih terbaca.
+class _FotoPembuka extends StatefulWidget {
+  const _FotoPembuka();
 
-  const _PanelMerek({required this.ringkas});
+  @override
+  State<_FotoPembuka> createState() => _FotoPembukaState();
+}
 
-  static const LinearGradient _gradien = LinearGradient(
-    begin: Alignment.topLeft,
-    end: Alignment.bottomRight,
-    colors: [_marun, _marunTua],
-  );
+class _FotoPembukaState extends State<_FotoPembuka>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(seconds: 14),
+  )..repeat(reverse: true);
 
-  Widget _logo() {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          padding: const EdgeInsets.all(8),
-          decoration: BoxDecoration(
-            color: _emasMuda,
-            borderRadius: BorderRadius.circular(10),
-          ),
-          child: const Icon(Icons.storefront, color: _marun, size: 22),
-        ),
-        const SizedBox(width: 12),
-        const Text(
-          'WARUNG MINANG',
-          style: TextStyle(
-            color: Colors.white,
-            fontSize: 17,
-            fontWeight: FontWeight.w800,
-            letterSpacing: 1.6,
-          ),
-        ),
-      ],
-    );
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
   }
 
-  Widget _lencana(IconData ikon, String teks) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+  @override
+  Widget build(BuildContext context) {
+    return ClipRect(
+      child: Stack(
+        fit: StackFit.expand,
         children: [
-          Icon(ikon, size: 16, color: _emasMuda),
-          const SizedBox(width: 6),
-          Text(
-            teks,
-            style: const TextStyle(
-              color: Colors.white,
-              fontSize: 12.5,
-              fontWeight: FontWeight.w600,
+          AnimatedBuilder(
+            animation: _c,
+            builder: (_, child) => Transform.scale(
+              scale: 1 + 0.08 * Curves.easeInOut.transform(_c.value),
+              child: child,
+            ),
+            child: Image.asset(
+              'assets/images/hero_ranah_minang.jpg',
+              fit: BoxFit.cover,
+              errorBuilder: (_, _, _) => Container(color: WM.marunTua),
+            ),
+          ),
+          DecoratedBox(
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [
+                  Colors.black.withValues(alpha: 0.05),
+                  const Color(0xFF2C1414).withValues(alpha: 0.35),
+                  const Color(0xFF3A1420).withValues(alpha: 0.85),
+                ],
+                stops: const [0, 0.45, 1],
+              ),
             ),
           ),
         ],
       ),
     );
   }
+}
+
+class _TeksPembuka extends StatelessWidget {
+  final double ukuran;
+  const _TeksPembuka({required this.ukuran});
 
   @override
   Widget build(BuildContext context) {
-    if (ringkas) {
-      return Container(
-        width: double.infinity,
-        decoration: const BoxDecoration(
-          gradient: _gradien,
-          borderRadius: BorderRadius.vertical(bottom: Radius.circular(32)),
-        ),
-        child: SafeArea(
-          bottom: false,
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(8, 8, 20, 28),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                IconButton(
-                  tooltip: 'Kembali',
-                  onPressed: () => Navigator.maybePop(context),
-                  icon: const Icon(Icons.arrow_back, color: Colors.white),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(left: 12),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      _logo(),
-                      const SizedBox(height: 18),
-                      const Text(
-                        'Cita rasa asli\nRanah Minang',
-                        style: TextStyle(
-                          color: Colors.white,
-                          fontSize: 28,
-                          fontWeight: FontWeight.w800,
-                          height: 1.2,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ],
+    return _MasukHalus(
+      geser: 24,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            'OLEH-OLEH DARI RANAH MINANG',
+            style: Huruf.isi(
+              context,
+              11,
+              warna: WM.emasMuda,
+              tebal: FontWeight.w700,
+              jarak: 2,
             ),
           ),
-        ),
-      );
-    }
+          const SizedBox(height: 12),
+          Text(
+            'Dari ranah Minang,\nsampai ke hati.',
+            style: Huruf.judul(context, ukuran, warna: Colors.white),
+          ),
+        ],
+      ),
+    );
+  }
+}
 
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        const DecoratedBox(decoration: BoxDecoration(gradient: _gradien)),
-        Opacity(
-          opacity: 0.22,
-          child: Image.asset(
-            'assets/images/rumahgadang.jpeg',
-            fit: BoxFit.cover,
-            errorBuilder: (c, e, s) => const SizedBox.shrink(),
-          ),
+/// Deretan wajik emas kecil, motif khas di bawah foto.
+class _BarisWajik extends StatelessWidget {
+  const _BarisWajik();
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      height: 12,
+      child: LayoutBuilder(
+        builder: (context, c) {
+          final jumlah = (c.maxWidth / 32).floor().clamp(1, 60);
+          return Row(
+            mainAxisAlignment: MainAxisAlignment.spaceEvenly,
+            children: [
+              for (var i = 0; i < jumlah; i++)
+                Transform.rotate(
+                  angle: 0.785398, // 45 derajat
+                  child: Container(width: 8, height: 8, color: context.wm.emas),
+                ),
+            ],
+          );
+        },
+      ),
+    );
+  }
+}
+
+/// Muncul pudar sambil naik pelan.
+class _MasukHalus extends StatelessWidget {
+  final Widget child;
+  final double geser;
+  const _MasukHalus({required this.child, this.geser = 16});
+
+  @override
+  Widget build(BuildContext context) {
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 650),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, c) => Opacity(
+        opacity: t,
+        child: Transform.translate(
+          offset: Offset(0, geser * (1 - t)),
+          child: c,
         ),
-        const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0x00000000), Color(0xAA5E1520)],
-            ),
-          ),
-        ),
-        SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.all(48),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  children: [
-                    IconButton(
-                      tooltip: 'Kembali',
-                      onPressed: () => Navigator.maybePop(context),
-                      icon: const Icon(Icons.arrow_back, color: Colors.white),
-                    ),
-                    const SizedBox(width: 8),
-                    _logo(),
-                  ],
-                ),
-                const Spacer(),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
-                    vertical: 6,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _emasMuda,
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Text(
-                    'OLEH-OLEH KHAS MINANG TERBAIK',
-                    style: TextStyle(
-                      color: _marun,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 1.1,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 20),
-                Text.rich(
-                  const TextSpan(
-                    children: [
-                      TextSpan(
-                        text: 'Cita Rasa Asli\n',
-                        style: TextStyle(color: Colors.white),
-                      ),
-                      TextSpan(
-                        text: 'Ranah Minang',
-                        style: TextStyle(color: _emasMuda),
-                      ),
-                    ],
-                  ),
-                  style: const TextStyle(
-                    fontSize: 46,
-                    fontWeight: FontWeight.w900,
-                    height: 1.15,
-                  ),
-                ),
-                const SizedBox(height: 16),
-                const Text(
-                  'Masuk untuk menyimpan riwayat pesanan dan alamat '
-                  'pengirimanmu, supaya belanja berikutnya lebih cepat.',
-                  style: TextStyle(
-                    color: Colors.white70,
-                    fontSize: 15,
-                    height: 1.6,
-                  ),
-                ),
-                const SizedBox(height: 24),
-                Wrap(
-                  spacing: 10,
-                  runSpacing: 10,
-                  children: [
-                    _lencana(Icons.verified_outlined, '100% Autentik Minang'),
-                    _lencana(Icons.local_shipping_outlined, 'Pengiriman Aman'),
-                  ],
-                ),
-                const SizedBox(height: 8),
-              ],
-            ),
-          ),
-        ),
-      ],
+      ),
+      child: child,
     );
   }
 }

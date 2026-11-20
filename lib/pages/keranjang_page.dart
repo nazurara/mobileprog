@@ -1,12 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import '../main.dart' show TokoPage;
 import '../models/product.dart';
 import '../services/auth_service.dart';
 import '../services/data_akun.dart';
 import '../services/profil_service.dart';
 import '../services/serialisasi.dart';
+import 'app_shell.dart' show TabToko, bukaTab, tabToko;
 import 'riwayat_pesanan_page.dart';
 import 'varian_produk.dart';
 
@@ -488,9 +488,10 @@ Future<void> tambahKeKeranjang(BuildContext context, Product produk) async {
       action: SnackBarAction(
         label: 'LIHAT',
         textColor: const Color(0xFFFFD54F),
-        onPressed: () => navigator.push(
-          MaterialPageRoute(builder: (_) => const KeranjangPage()),
-        ),
+        onPressed: () {
+          navigator.popUntil((r) => r.isFirst);
+          tabToko.value = TabToko.keranjang;
+        },
       ),
     ),
   );
@@ -508,10 +509,7 @@ class TombolKeranjang extends StatelessWidget {
         final jumlah = CartModel.instance.totalItem;
         return IconButton(
           tooltip: 'Keranjang',
-          onPressed: () => Navigator.push(
-            context,
-            MaterialPageRoute(builder: (_) => const KeranjangPage()),
-          ),
+          onPressed: () => bukaTab(context, TabToko.keranjang),
           icon: Badge(
             isLabelVisible: jumlah > 0,
             label: Text('$jumlah'),
@@ -2444,15 +2442,9 @@ class PesananBerhasilPage extends StatelessWidget {
                         SizedBox(
                           width: double.infinity,
                           child: OutlinedButton(
-                            onPressed: () => Navigator.pushAndRemoveUntil(
-                              context,
-                              MaterialPageRoute(
-                                settings: const RouteSettings(name: '/toko'),
-                                builder: (_) => const TokoPage(),
-                              ),
-                              (r) => r.isFirst,
-                            ),
-                            child: const Text('Kembali ke Katalog'),
+                            onPressed: () =>
+                                bukaTab(context, TabToko.beranda),
+                            child: const Text('Kembali ke Beranda'),
                           ),
                         ),
                       ],

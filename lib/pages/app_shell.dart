@@ -1,0 +1,615 @@
+import 'package:flutter/material.dart';
+
+import '../data/favorit_data.dart';
+import '../services/auth_service.dart';
+import '../theme/app_theme.dart';
+import '../theme/responsive.dart';
+import 'favorit_page.dart';
+import 'home_page.dart';
+import 'jelajah_page.dart';
+import 'keranjang_page.dart';
+import 'profil_page.dart';
+
+// =====================================================================
+//  KERANGKA APLIKASI (setelah masuk / sebagai tamu)
+//  5 tab: Beranda, Jelajah, Favorit, Keranjang, Profil.
+//   - HP      : menu bawah marun melayang, tab aktif "naik" jadi lingkaran
+//   - Tablet  : menu samping ramping (ikon + label kecil)
+//   - Desktop : sidebar lebar dengan logo dan nama akun
+// =====================================================================
+
+/// Tab yang sedang aktif. Bisa diubah dari halaman mana saja.
+final ValueNotifier<int> tabToko = ValueNotifier<int>(0);
+
+class TabToko {
+  TabToko._();
+  static const beranda = 0;
+  static const jelajah = 1;
+  static const favorit = 2;
+  static const keranjang = 3;
+  static const profil = 4;
+}
+
+/// Tutup semua halaman di atas kerangka, lalu pindah ke tab tertentu.
+void bukaTab(BuildContext context, int tab) {
+  Navigator.of(context).popUntil((r) => r.isFirst);
+  tabToko.value = tab;
+}
+
+/// Pindah ke Jelajah dengan kategori / urutan / fokus pencarian tertentu.
+void bukaJelajah(
+  BuildContext context, {
+  String? kategori,
+  UrutJelajah? urut,
+  bool fokusCari = false,
+}) {
+  permintaanJelajah.value = PermintaanJelajah(
+    kategori: kategori,
+    urut: urut,
+    fokusCari: fokusCari,
+  );
+  bukaTab(context, TabToko.jelajah);
+}
+
+class _Menu {
+  final String label;
+  final IconData ikon;
+  final IconData ikonAktif;
+  const _Menu(this.label, this.ikon, this.ikonAktif);
+}
+
+const List<_Menu> _daftarMenu = [
+  _Menu('Beranda', Icons.home_outlined, Icons.home_rounded),
+  _Menu('Jelajah', Icons.grid_view_outlined, Icons.grid_view_rounded),
+  _Menu('Favorit', Icons.favorite_border, Icons.favorite),
+  _Menu('Keranjang', Icons.shopping_cart_outlined, Icons.shopping_cart),
+  _Menu('Profil', Icons.person_outline, Icons.person),
+];
+
+/// Angka kecil di ikon (favorit & keranjang).
+int _lencana(int i) => switch (i) {
+  TabToko.favorit => FavoritModel.instance.jumlah,
+  TabToko.keranjang => CartModel.instance.totalItem,
+  _ => 0,
+};
+
+final Listenable _sumberLencana = Listenable.merge([
+  FavoritModel.instance,
+  CartModel.instance,
+]);
+
+class TokoPage extends StatefulWidget {
+  const TokoPage({super.key});
+
+  @override
+  State<TokoPage> createState() => _TokoPageState();
+}
+
+class _TokoPageState extends State<TokoPage>
+    with SingleTickerProviderStateMixin {
+  // Animasi pudar + geser kecil setiap pindah tab.
+  late final AnimationController _anim = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 320),
+    value: 1,
+  );
+
+  int _tab = tabToko.value;
+
+  @override
+  void initState() {
+    super.initState();
+    tabToko.addListener(_tabBerubah);
+  }
+
+  @override
+  void dispose() {
+    tabToko.removeListener(_tabBerubah);
+    _anim.dispose();
+    super.dispose();
+  }
+
+  void _tabBerubah() {
+    if (tabToko.value == _tab) return;
+    setState(() => _tab = tabToko.value);
+    _anim.forward(from: 0);
+  }
+
+  void _pilih(int i) => tabToko.value = i;
+
+  Widget _isi() {
+    final kurva = CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic);
+    return FadeTransition(
+      opacity: kurva,
+      child: SlideTransition(
+        position: Tween(
+          begin: const Offset(0, 0.015),
+          end: Offset.zero,
+        ).animate(kurva),
+        // IndexedStack menjaga posisi scroll & isian di tiap tab.
+        child: IndexedStack(
+          index: _tab,
+          children: const [
+            BerandaPage(),
+            JelajahPage(),
+            FavoritPage(sebagaiTab: true),
+            KeranjangPage(),
+            ProfilPage(sebagaiTab: true),
+          ],
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final layar = context.layar;
+
+    if (layar == Layar.hp) {
+      return Scaffold(
+        body: _isi(),
+        bottomNavigationBar: _MenuBawah(terpilih: _tab, onPilih: _pilih),
+      );
+    }
+
+    return Scaffold(
+      body: Row(
+        children: [
+          _MenuSamping(
+            terpilih: _tab,
+            onPilih: _pilih,
+            lebar: layar == Layar.desktop,
+          ),
+          Expanded(child: _isi()),
+        ],
+      ),
+    );
+  }
+}
+
+// =====================================================================
+//  MENU BAWAH (HP)
+// =====================================================================
+
+class _MenuBawah extends StatelessWidget {
+  final int terpilih;
+  final ValueChanged<int> onPilih;
+
+  const _MenuBawah({required this.terpilih, required this.onPilih});
+
+  static const double _tinggiBar = 70;
+  static const double _bulat = 62;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+
+    return Container(
+      color: w.latar,
+      child: SafeArea(
+        top: false,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(14, 22, 14, 10),
+          child: SizedBox(
+            height: _tinggiBar,
+            child: LayoutBuilder(
+              builder: (context, c) {
+                final lebarButir = c.maxWidth / _daftarMenu.length;
+                return Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    // Bar marun berbentuk pil
+                    Positioned.fill(
+                      child: Container(
+                        decoration: BoxDecoration(
+                          color: w.nav,
+                          borderRadius: BorderRadius.circular(36),
+                          boxShadow: [
+                            BoxShadow(
+                              color: WM.marun.withValues(alpha: 0.30),
+                              blurRadius: 24,
+                              offset: const Offset(0, 10),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+
+                    // Lingkaran tab aktif, bergeser halus antar tab
+                    AnimatedPositioned(
+                      duration: const Duration(milliseconds: 420),
+                      curve: Curves.easeOutBack,
+                      left: lebarButir * terpilih + (lebarButir - _bulat) / 2,
+                      top: -26,
+                      child: _LingkaranAktif(
+                        key: ValueKey(terpilih),
+                        ikon: _daftarMenu[terpilih].ikonAktif,
+                        ukuran: _bulat,
+                      ),
+                    ),
+
+                    // Label dan ikon tiap tab
+                    ListenableBuilder(
+                      listenable: _sumberLencana,
+                      builder: (context, _) => Row(
+                        children: [
+                          for (var i = 0; i < _daftarMenu.length; i++)
+                            Expanded(
+                              child: _ButirBawah(
+                                menu: _daftarMenu[i],
+                                aktif: i == terpilih,
+                                lencana: _lencana(i),
+                                onTap: () => onPilih(i),
+                              ),
+                            ),
+                        ],
+                      ),
+                    ),
+                  ],
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lingkaran marun berbingkai krem yang "melompat" saat tab berganti.
+class _LingkaranAktif extends StatelessWidget {
+  final IconData ikon;
+  final double ukuran;
+
+  const _LingkaranAktif({super.key, required this.ikon, required this.ukuran});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0.6, end: 1),
+      duration: const Duration(milliseconds: 450),
+      curve: Curves.elasticOut,
+      builder: (_, s, child) => Transform.scale(scale: s, child: child),
+      child: Container(
+        width: ukuran,
+        height: ukuran,
+        decoration: BoxDecoration(
+          color: w.nav,
+          shape: BoxShape.circle,
+          border: Border.all(color: w.latar, width: 5),
+          boxShadow: [
+            BoxShadow(
+              color: WM.marun.withValues(alpha: 0.35),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Container(
+          margin: const EdgeInsets.all(3),
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            border: Border.all(
+              color: WM.emasMuda.withValues(alpha: 0.45),
+              width: 1.2,
+            ),
+          ),
+          child: Icon(ikon, color: WM.emasMuda, size: 25),
+        ),
+      ),
+    );
+  }
+}
+
+class _ButirBawah extends StatelessWidget {
+  final _Menu menu;
+  final bool aktif;
+  final int lencana;
+  final VoidCallback onTap;
+
+  const _ButirBawah({
+    required this.menu,
+    required this.aktif,
+    required this.lencana,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final warna = Colors.white.withValues(alpha: aktif ? 1 : 0.78);
+
+    return Semantics(
+      button: true,
+      selected: aktif,
+      label: menu.label,
+      child: InkResponse(
+        onTap: onTap,
+        radius: 34,
+        highlightColor: Colors.transparent,
+        splashColor: Colors.white24,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          children: [
+            // Ikon disembunyikan saat aktif (sudah tampil di lingkaran).
+            AnimatedOpacity(
+              opacity: aktif ? 0 : 1,
+              duration: const Duration(milliseconds: 200),
+              child: Badge(
+                isLabelVisible: lencana > 0,
+                label: Text('$lencana'),
+                child: Icon(menu.ikon, color: warna, size: 24),
+              ),
+            ),
+            const SizedBox(height: 4),
+            AnimatedDefaultTextStyle(
+              duration: const Duration(milliseconds: 200),
+              style: Huruf.isi(
+                context,
+                11.5,
+                warna: warna,
+                tebal: aktif ? FontWeight.w800 : FontWeight.w500,
+              ),
+              child: Text(menu.label, maxLines: 1),
+            ),
+            const SizedBox(height: 11),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// =====================================================================
+//  MENU SAMPING (TABLET & DESKTOP)
+// =====================================================================
+
+class _MenuSamping extends StatelessWidget {
+  final int terpilih;
+  final ValueChanged<int> onPilih;
+
+  /// true = sidebar lebar (desktop), false = rail ramping (tablet).
+  final bool lebar;
+
+  const _MenuSamping({
+    required this.terpilih,
+    required this.onPilih,
+    required this.lebar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 250),
+      width: lebar ? 250 : 96,
+      decoration: BoxDecoration(
+        color: w.kartu,
+        border: Border(right: BorderSide(color: w.garis)),
+      ),
+      child: SafeArea(
+        right: false,
+        child: Column(
+          children: [
+            const SizedBox(height: 20),
+            Padding(
+              padding: EdgeInsets.symmetric(horizontal: lebar ? 24 : 12),
+              child: Image.asset(
+                'assets/images/logo_warung_minang.png',
+                height: lebar ? 64 : 40,
+                errorBuilder: (_, _, _) =>
+                    Icon(Icons.storefront, color: w.aksen, size: 36),
+              ),
+            ),
+            if (lebar) ...[
+              const SizedBox(height: 6),
+              Text(
+                'Oleh-oleh dari 6 UMKM pilihan',
+                style: Huruf.isi(context, 11.5, warna: w.teksLembut),
+              ),
+            ],
+            const SizedBox(height: 28),
+            Expanded(
+              child: ListenableBuilder(
+                listenable: _sumberLencana,
+                builder: (context, _) => ListView(
+                  padding: EdgeInsets.symmetric(horizontal: lebar ? 16 : 10),
+                  children: [
+                    for (var i = 0; i < _daftarMenu.length; i++)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 6),
+                        child: _ButirSamping(
+                          menu: _daftarMenu[i],
+                          aktif: i == terpilih,
+                          lebar: lebar,
+                          lencana: _lencana(i),
+                          onTap: () => onPilih(i),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+            if (lebar) const _KartuAkun(),
+            const SizedBox(height: 16),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _ButirSamping extends StatefulWidget {
+  final _Menu menu;
+  final bool aktif;
+  final bool lebar;
+  final int lencana;
+  final VoidCallback onTap;
+
+  const _ButirSamping({
+    required this.menu,
+    required this.aktif,
+    required this.lebar,
+    required this.lencana,
+    required this.onTap,
+  });
+
+  @override
+  State<_ButirSamping> createState() => _ButirSampingState();
+}
+
+class _ButirSampingState extends State<_ButirSamping> {
+  bool _hover = false;
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final aktif = widget.aktif;
+    final warnaIsi = aktif ? Colors.white : w.teks;
+
+    final ikon = Badge(
+      isLabelVisible: widget.lencana > 0,
+      label: Text('${widget.lencana}'),
+      child: Icon(
+        aktif ? widget.menu.ikonAktif : widget.menu.ikon,
+        color: aktif ? WM.emasMuda : w.teksLembut,
+        size: 24,
+      ),
+    );
+
+    final isi = MouseRegion(
+      cursor: SystemMouseCursors.click,
+      onEnter: (_) => setState(() => _hover = true),
+      onExit: (_) => setState(() => _hover = false),
+      child: GestureDetector(
+        onTap: widget.onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 220),
+          curve: Curves.easeOut,
+          padding: EdgeInsets.symmetric(
+            horizontal: widget.lebar ? 16 : 0,
+            vertical: widget.lebar ? 14 : 12,
+          ),
+          decoration: BoxDecoration(
+            color: aktif ? w.nav : (_hover ? w.lembut : Colors.transparent),
+            borderRadius: BorderRadius.circular(18),
+            boxShadow: aktif
+                ? [
+                    BoxShadow(
+                      color: WM.marun.withValues(alpha: 0.25),
+                      blurRadius: 14,
+                      offset: const Offset(0, 6),
+                    ),
+                  ]
+                : null,
+          ),
+          child: widget.lebar
+              ? Row(
+                  children: [
+                    ikon,
+                    const SizedBox(width: 14),
+                    Text(
+                      widget.menu.label,
+                      style: Huruf.isi(
+                        context,
+                        14.5,
+                        warna: warnaIsi,
+                        tebal: aktif ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                )
+              : Column(
+                  children: [
+                    ikon,
+                    const SizedBox(height: 4),
+                    Text(
+                      widget.menu.label,
+                      style: Huruf.isi(
+                        context,
+                        10.5,
+                        warna: warnaIsi,
+                        tebal: aktif ? FontWeight.w700 : FontWeight.w500,
+                      ),
+                    ),
+                  ],
+                ),
+        ),
+      ),
+    );
+    return widget.lebar ? isi : Tooltip(message: widget.menu.label, child: isi);
+  }
+}
+
+/// Kartu kecil nama akun di bawah sidebar desktop.
+class _KartuAkun extends StatelessWidget {
+  const _KartuAkun();
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return ListenableBuilder(
+      listenable: AuthService.instance,
+      builder: (context, _) {
+        final auth = AuthService.instance;
+        final nama = auth.sudahLogin ? auth.namaTampil : 'Tamu';
+        return Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          child: Material(
+            color: w.lembut,
+            borderRadius: BorderRadius.circular(18),
+            child: InkWell(
+              borderRadius: BorderRadius.circular(18),
+              onTap: () => tabToko.value = TabToko.profil,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    CircleAvatar(
+                      radius: 18,
+                      backgroundColor: w.aksen,
+                      child: Text(
+                        nama.isEmpty ? '?' : nama[0].toUpperCase(),
+                        style: Huruf.isi(
+                          context,
+                          14,
+                          warna: Colors.white,
+                          tebal: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            nama,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: Huruf.isi(
+                              context,
+                              13.5,
+                              tebal: FontWeight.w700,
+                            ),
+                          ),
+                          Text(
+                            auth.sudahLogin
+                                ? 'Sanak Warung Minang'
+                                : 'Mode tamu',
+                            style: Huruf.isi(context, 11, warna: w.teksLembut),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
