@@ -23,6 +23,12 @@ class Umkm {
   /// Pertanyaan cepat di halaman chat, mis. "Tahan berapa lama?".
   final List<String> pertanyaanCepat;
 
+  /// false = toko disembunyikan dari aplikasi (diatur admin).
+  final bool aktif;
+
+  /// Urutan tampil (kecil = lebih dulu).
+  final int urutan;
+
   const Umkm({
     required this.id,
     required this.nama,
@@ -36,6 +42,8 @@ class Umkm {
     this.pesanOtomatis =
         'Salamaik datang, sanak! Tinggalkan pertanyaan di sini, ya.',
     this.pertanyaanCepat = const ['Stok masih ada?', 'Kapan dikirim?'],
+    this.aktif = true,
+    this.urutan = 0,
   });
 
   /// "Bukittinggi • UMKM terkurasi"
@@ -56,6 +64,8 @@ class Umkm {
     pertanyaanCepat: ((m['pertanyaanCepat'] as List?) ?? const [])
         .map((e) => '$e')
         .toList(),
+    aktif: m['aktif'] != false,
+    urutan: (m['urutan'] as num?)?.toInt() ?? 0,
   );
 
   Map<String, dynamic> toMap() => {
@@ -69,5 +79,7 @@ class Umkm {
     'terverifikasi': terverifikasi,
     'pesanOtomatis': pesanOtomatis,
     'pertanyaanCepat': pertanyaanCepat,
+    'aktif': aktif,
+    'urutan': urutan,
   };
 }

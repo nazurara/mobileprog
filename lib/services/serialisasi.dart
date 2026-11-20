@@ -4,7 +4,7 @@ import '../pages/varian_produk.dart';
 
 // =====================================================================
 //  KONVERSI DATA <-> MAP (untuk Firestore)
-//  Produk hanya disimpan id-nya, lalu dicari lagi di daftarProduk.
+//  Produk hanya disimpan id-nya, lalu dicari lagi di katalog (produkById).
 // =====================================================================
 
 /// Mengubah isi List dari Firestore jadi daftar Map yang aman dipakai.
@@ -54,7 +54,7 @@ Map<String, dynamic> itemKeMap(CartItem i) => {
 /// Null kalau produknya sudah tidak ada di katalog.
 CartItem? itemDariMap(Map<String, dynamic> m) {
   final id = (m['id'] as num?)?.toInt();
-  final p = daftarProduk.where((p) => p.id == id).firstOrNull;
+  final p = id == null ? null : produkById(id);
   if (p == null) return null;
   return CartItem(
     produk: p,

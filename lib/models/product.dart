@@ -1,28 +1,41 @@
 import 'package:flutter/material.dart';
 
 // =====================================================================
-//  MODEL PRODUK
-//  Setiap produk sekarang milik satu UMKM (lihat umkmId dan
-//  data/umkm_data.dart). Id tetap angka supaya keranjang, favorit,
-//  pesanan, dan ulasan yang sudah tersimpan di Firebase tetap terbaca.
+//  MODEL PRODUK & VARIAN
+//  Data produk sekarang disimpan di Firestore (koleksi "produk",
+//  id dokumen = id produk). Setiap produk milik satu UMKM (umkmId),
+//  jadi nanti penjual hanya bisa mengubah produk tokonya sendiri.
 // =====================================================================
+
+/// Satu pilihan ukuran/warna lengkap dengan harganya.
+class Varian {
+  final String label;
+  final int harga;
+
+  const Varian(this.label, this.harga);
+
+  Map<String, dynamic> toMap() => {'label': label, 'harga': harga};
+}
 
 class Product {
   final int id;
   final String nama;
 
-  /// Harga mulai (varian termurah). Harga per varian ada di varian_produk.dart.
+  /// Harga mulai (varian termurah).
   final int harga;
   final String kategori;
   final String deskripsi;
 
-  /// Path gambar asset. Kalau kosong, tampil ikon kategori.
+  /// Path asset ("assets/images/...") atau URL foto ("https://...").
   final String gambar;
 
-  /// Id UMKM pemilik produk (lihat data/umkm_data.dart).
+  /// Id UMKM pemilik produk (koleksi "umkm").
   final String umkmId;
 
-  /// Satuan jual: "250 g", "helai", "buah", dst. Ditampilkan "/ 250 g".
+  /// Pilihan ukuran/warna. Kosong = satu pilihan "Standar".
+  final List<Varian> varian;
+
+  /// Satuan jual: "250 g", "helai", "buah". Ditampilkan "/ 250 g".
   final String satuan;
 
   /// Satuan stok: "bungkus", "helai", "buah".
@@ -32,12 +45,21 @@ class Product {
   /// Label kecil di atas foto detail, mis. "Resep turun-temurun".
   final String label;
 
-  /// Judul pendek di halaman detail, mis. "Renyahnya bikin pulang kampung."
+  /// Judul pendek di detail, mis. "Renyahnya bikin pulang kampung."
   final String tagline;
 
   /// Baris kecil: komposisi/bahan dan cara simpan.
   final String komposisi;
   final String catatan;
+
+  /// false = disembunyikan dari katalog (diatur admin/penjual).
+  final bool aktif;
+
+  /// true = tampil di "Paling dirindukan" (Beranda).
+  final bool unggulan;
+
+  /// Urutan tampil (kecil = lebih dulu).
+  final int urutan;
 
   const Product({
     required this.id,
@@ -47,6 +69,7 @@ class Product {
     required this.deskripsi,
     required this.umkmId,
     this.gambar = '',
+    this.varian = const [],
     this.satuan = '',
     this.satuanStok = 'bungkus',
     this.stok = 0,
@@ -54,14 +77,81 @@ class Product {
     this.tagline = '',
     this.komposisi = '',
     this.catatan = '',
+    this.aktif = true,
+    this.unggulan = false,
+    this.urutan = 0,
   });
 
-  /// Contoh: 35000 -> "Rp38.000" (tanpa spasi, sesuai desain).
+  /// Contoh: 38000 -> "Rp38.000" (tanpa spasi, sesuai desain).
   String get hargaRupiah => rupiah(harga);
 
   bool get habis => stok <= 0;
 
   IconData get ikon => ikonKategori(kategori);
+
+  // ----- Firestore -----
+
+  factory Product.fromMap(String docId, Map<String, dynamic> m) {
+    String s(String k, [String bawaan = '']) => '${m[k] ?? bawaan}';
+    int n(String k) => (m[k] as num?)?.toInt() ?? 0;
+
+    final varian = ((m['varian'] as List?) ?? const [])
+        .whereType<Map>()
+        .map(
+          (v) =>
+              Varian('${v['label'] ?? ''}', (v['harga'] as num?)?.toInt() ?? 0),
+        )
+        .where((v) => v.label.isNotEmpty)
+        .toList();
+
+    // Harga mulai = varian termurah (kalau ada varian).
+    var harga = n('harga');
+    for (final v in varian) {
+      if (harga == 0 || v.harga < harga) harga = v.harga;
+    }
+
+    return Product(
+      id: int.tryParse(docId) ?? n('id'),
+      nama: s('nama'),
+      harga: harga,
+      kategori: s('kategori'),
+      deskripsi: s('deskripsi'),
+      umkmId: s('umkmId'),
+      gambar: s('gambar'),
+      varian: varian,
+      satuan: s('satuan'),
+      satuanStok: s('satuanStok', 'bungkus'),
+      stok: n('stok'),
+      label: s('label'),
+      tagline: s('tagline'),
+      komposisi: s('komposisi'),
+      catatan: s('catatan'),
+      aktif: m['aktif'] != false,
+      unggulan: m['unggulan'] == true,
+      urutan: n('urutan'),
+    );
+  }
+
+  Map<String, dynamic> toMap() => {
+    'id': id,
+    'nama': nama,
+    'harga': harga,
+    'kategori': kategori,
+    'deskripsi': deskripsi,
+    'umkmId': umkmId,
+    'gambar': gambar,
+    'varian': varian.map((v) => v.toMap()).toList(),
+    'satuan': satuan,
+    'satuanStok': satuanStok,
+    'stok': stok,
+    'label': label,
+    'tagline': tagline,
+    'komposisi': komposisi,
+    'catatan': catatan,
+    'aktif': aktif,
+    'unggulan': unggulan,
+    'urutan': urutan,
+  };
 }
 
 /// Format rupiah tanpa spasi: 38000 -> "Rp38.000".

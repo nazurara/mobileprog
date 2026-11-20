@@ -2,22 +2,14 @@ import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 
+export '../models/product.dart' show Varian;
+
 // =====================================================================
-//  VARIAN PRODUK (ukuran + harga) + FORM PILIHAN
+//  VARIAN PRODUK (ukuran/warna + harga) + FORM PILIHAN
 //
-//  Mau ubah ukuran atau harga? Edit saja daftar _varianProduk di bawah.
-//  Kuncinya adalah ID produk (sama dengan id di dummy_data.dart).
-//  Produk yang belum terdaftar otomatis dapat 1 pilihan "Standar"
-//  dengan harga aslinya.
+//  Varian sekarang ikut data produk (Product.varian), tersimpan di
+//  Firestore. Produk tanpa varian otomatis dapat 1 pilihan "Standar".
 // =====================================================================
-
-/// Satu pilihan ukuran lengkap dengan harganya.
-class Varian {
-  final String label;
-  final int harga;
-
-  const Varian(this.label, this.harga);
-}
 
 /// Hasil dari form: varian yang dipilih + jumlahnya.
 class PilihanVarian {
@@ -27,36 +19,17 @@ class PilihanVarian {
   const PilihanVarian(this.varian, this.jumlah);
 }
 
-const Map<int, List<Varian>> _varianProduk = {
-  // 1 - Sanjai Balado (Dapur Uni Rani)
-  1: [Varian('250 g', 38000), Varian('500 g', 72000)],
-  // 2 - Sanjai Original
-  2: [Varian('250 g', 33000), Varian('500 g', 62000)],
-  // 3 - Kerupuk Jangek
-  3: [Varian('200 g', 27000), Varian('500 g', 64000)],
-  // 4 - Rendang Daging (Rumah Rendang Amak)
-  4: [Varian('250 g', 85000), Varian('500 g', 165000)],
-  // 5 - Dendeng Batokok
-  5: [Varian('200 g', 70000), Varian('500 g', 170000)],
-  // 6 - Bolu Kemojo (Kue Tradisi Uni Ema)
-  6: [Varian('Isi 12', 40000), Varian('Isi 24', 76000)],
-  // 7 - Karak Kaliang
-  7: [Varian('200 g', 28000), Varian('500 g', 66000)],
-  // 8 - Kawa Daun (Kawa Daun Aia Angek)
-  8: [Varian('100 g', 28000), Varian('200 g', 52000)],
-  // 9 - Songket Pandai Sikek (Tenun Puti Minang) - pilihan warna
-  9: [Varian('Marun', 475000), Varian('Hitam', 475000)],
-  // 10 - Gantungan Kunci Rumah Gadang (Pandan Lubuak)
-  10: [Varian('Satuan', 15000), Varian('Isi 3', 42000), Varian('Isi 6', 80000)],
-  // 12 - Arai Pinang (Kue Tradisi Uni Ema)
-  12: [Varian('200 g', 32000), Varian('400 g', 60000)],
-  // 13 - Anyaman Pandan (Pandan Lubuak) - pilihan warna
-  13: [Varian('Natural', 125000), Varian('Merah', 125000)],
-};
-
 /// Daftar ukuran + harga untuk satu produk.
 List<Varian> daftarVarian(Product p) {
-  return _varianProduk[p.id] ?? [Varian('Standar', p.harga)];
+  return p.varian.isNotEmpty ? p.varian : [Varian('Standar', p.harga)];
+}
+
+/// "Pilih warna" untuk produk yang variannya warna, selain itu "Pilih ukuran".
+String judulVarian(Product p) {
+  const warna = {'marun', 'hitam', 'merah', 'natural', 'putih', 'emas'};
+  final semuaWarna = p.varian.isNotEmpty &&
+      p.varian.every((v) => warna.contains(v.label.toLowerCase()));
+  return semuaWarna ? 'Pilih warna' : 'Pilih ukuran';
 }
 
 String _rp(int angka) {
@@ -166,9 +139,9 @@ class _FormVarianState extends State<_FormVarian> {
             const Divider(height: 28),
 
             // ----- Pilihan ukuran -----
-            const Text(
-              'Pilih Ukuran',
-              style: TextStyle(fontWeight: FontWeight.bold),
+            Text(
+              judulVarian(p),
+              style: const TextStyle(fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 8),
             for (var i = 0; i < _daftar.length; i++)

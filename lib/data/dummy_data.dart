@@ -1,10 +1,11 @@
 import '../models/product.dart';
+import '../services/katalog_service.dart';
 
 // =====================================================================
 //  KATALOG PRODUK WARUNG MINANG
 //  6 kategori, masing-masing dari 1 UMKM mitra (lihat umkm_data.dart).
 //  Id lama (1-10) dipertahankan supaya data di Firebase tetap cocok.
-//  Harga per ukuran/warna ada di pages/varian_produk.dart.
+//  Katalog yang dipakai aplikasi = isi Firestore (KatalogService).
 // =====================================================================
 
 /// Urutan kategori di Beranda & Jelajah.
@@ -27,13 +28,17 @@ const Map<String, String> fotoKategori = {
   'Kerajinan': 'assets/images/produk_anyaman_pandan.jpg',
 };
 
-/// Produk yang tampil di "Paling dirindukan" (urut).
-const List<int> idPalingDirindukan = [1, 4, 8, 12, 9, 13];
-
-const List<Product> daftarProduk = [
+/// DATA AWAL katalog. Dipakai saat Firestore belum berisi / belum
+/// termuat, dan diunggah otomatis ke Firestore saat admin pertama kali
+/// masuk (lihat services/katalog_service.dart). Setelah itu, ubah harga,
+/// stok, dll. langsung di Firestore (atau nanti lewat panel admin/penjual).
+const List<Product> daftarProdukAwal = [
   // ------------------------- KERIPIK -------------------------------
   Product(
     id: 1,
+    varian: [Varian('250 g', 38000), Varian('500 g', 72000)],
+    unggulan: true,
+    urutan: 0,
     nama: 'Sanjai Balado',
     harga: 38000,
     kategori: 'Keripik',
@@ -53,6 +58,8 @@ const List<Product> daftarProduk = [
   ),
   Product(
     id: 2,
+    varian: [Varian('250 g', 33000), Varian('500 g', 62000)],
+    urutan: 1,
     nama: 'Sanjai Original',
     harga: 33000,
     kategori: 'Keripik',
@@ -70,6 +77,8 @@ const List<Product> daftarProduk = [
   ),
   Product(
     id: 3,
+    varian: [Varian('200 g', 27000), Varian('500 g', 64000)],
+    urutan: 2,
     nama: 'Kerupuk Jangek',
     harga: 27000,
     kategori: 'Keripik',
@@ -89,6 +98,9 @@ const List<Product> daftarProduk = [
   // ------------------------- MAKANAN -------------------------------
   Product(
     id: 4,
+    varian: [Varian('250 g', 85000), Varian('500 g', 165000)],
+    unggulan: true,
+    urutan: 3,
     nama: 'Rendang Daging',
     harga: 85000,
     kategori: 'Makanan',
@@ -108,6 +120,8 @@ const List<Product> daftarProduk = [
   ),
   Product(
     id: 5,
+    varian: [Varian('200 g', 70000), Varian('500 g', 170000)],
+    urutan: 4,
     nama: 'Dendeng Batokok',
     harga: 70000,
     kategori: 'Makanan',
@@ -127,6 +141,9 @@ const List<Product> daftarProduk = [
   // ------------------------- MINUMAN -------------------------------
   Product(
     id: 8,
+    varian: [Varian('100 g', 28000), Varian('200 g', 52000)],
+    unggulan: true,
+    urutan: 5,
     nama: 'Kawa Daun',
     harga: 28000,
     kategori: 'Minuman',
@@ -148,6 +165,9 @@ const List<Product> daftarProduk = [
   // ------------------------- CAMILAN -------------------------------
   Product(
     id: 12,
+    varian: [Varian('200 g', 32000), Varian('400 g', 60000)],
+    unggulan: true,
+    urutan: 6,
     nama: 'Arai Pinang',
     harga: 32000,
     kategori: 'Camilan',
@@ -167,6 +187,8 @@ const List<Product> daftarProduk = [
   ),
   Product(
     id: 7,
+    varian: [Varian('200 g', 28000), Varian('500 g', 66000)],
+    urutan: 7,
     nama: 'Karak Kaliang',
     harga: 28000,
     kategori: 'Camilan',
@@ -184,6 +206,8 @@ const List<Product> daftarProduk = [
   ),
   Product(
     id: 6,
+    varian: [Varian('Isi 12', 40000), Varian('Isi 24', 76000)],
+    urutan: 8,
     nama: 'Bolu Kemojo',
     harga: 40000,
     kategori: 'Camilan',
@@ -204,6 +228,9 @@ const List<Product> daftarProduk = [
   // ------------------------- PAKAIAN -------------------------------
   Product(
     id: 9,
+    varian: [Varian('Marun', 475000), Varian('Hitam', 475000)],
+    unggulan: true,
+    urutan: 9,
     nama: 'Songket Pandai Sikek',
     harga: 475000,
     kategori: 'Pakaian',
@@ -226,6 +253,9 @@ const List<Product> daftarProduk = [
   // ------------------------- KERAJINAN -----------------------------
   Product(
     id: 13,
+    varian: [Varian('Natural', 125000), Varian('Merah', 125000)],
+    unggulan: true,
+    urutan: 10,
     nama: 'Anyaman Pandan',
     harga: 125000,
     kategori: 'Kerajinan',
@@ -245,6 +275,12 @@ const List<Product> daftarProduk = [
   ),
   Product(
     id: 10,
+    varian: [
+      Varian('Satuan', 15000),
+      Varian('Isi 3', 42000),
+      Varian('Isi 6', 80000),
+    ],
+    urutan: 11,
     nama: 'Gantungan Kunci Rumah Gadang',
     harga: 15000,
     kategori: 'Kerajinan',
@@ -263,9 +299,17 @@ const List<Product> daftarProduk = [
   ),
 ];
 
-/// Cari produk berdasarkan id (null kalau tidak ada).
+/// Produk aktif di katalog (dari Firestore, atau data awal kalau belum ada).
+List<Product> get daftarProduk => KatalogService.instance.produk;
+
+/// Produk untuk "Paling dirindukan" di Beranda.
+List<Product> get produkUnggulan =>
+    daftarProduk.where((p) => p.unggulan).toList();
+
+/// Cari produk berdasarkan id, termasuk yang sedang nonaktif
+/// (supaya isi keranjang/pesanan lama tetap terbaca). Null kalau tidak ada.
 Product? produkById(int id) {
-  for (final p in daftarProduk) {
+  for (final p in KatalogService.instance.semuaProduk) {
     if (p.id == id) return p;
   }
   return null;

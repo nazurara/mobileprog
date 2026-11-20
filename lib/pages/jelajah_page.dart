@@ -5,6 +5,7 @@ import '../data/ulasan_data.dart';
 import '../data/umkm_data.dart';
 import '../models/product.dart';
 import '../models/umkm.dart';
+import '../services/katalog_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import '../widgets/kartu_produk.dart';
@@ -165,7 +166,10 @@ class _JelajahPageState extends State<JelajahPage> {
       body: SafeArea(
         bottom: false,
         child: ListenableBuilder(
-          listenable: UlasanModel.instance,
+          listenable: Listenable.merge([
+            UlasanModel.instance,
+            KatalogService.instance,
+          ]),
           builder: (context, _) {
             final hasil = _hasil;
             final umkm = _kategori == null ? null : umkmKategori(_kategori!);

@@ -5,6 +5,7 @@ import '../data/umkm_data.dart';
 import '../models/product.dart';
 import '../pages/detail_page.dart';
 import '../theme/app_theme.dart';
+import 'gambar.dart';
 import 'tekan.dart';
 import 'tombol_favorit.dart';
 
@@ -34,14 +35,7 @@ class GambarProduk extends StatelessWidget {
       alignment: Alignment.center,
       child: Icon(produk.ikon, size: 44, color: context.wm.aksen),
     );
-    if (produk.gambar.isEmpty) return cadangan;
-    return Image.asset(
-      produk.gambar,
-      fit: fit,
-      width: double.infinity,
-      height: double.infinity,
-      errorBuilder: (_, _, _) => cadangan,
-    );
+    return Gambar(produk.gambar, fit: fit, cadangan: cadangan);
   }
 }
 

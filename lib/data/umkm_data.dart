@@ -1,5 +1,6 @@
 import '../models/product.dart';
 import '../models/umkm.dart';
+import '../services/katalog_service.dart';
 import 'dummy_data.dart';
 
 // =====================================================================
@@ -8,9 +9,12 @@ import 'dummy_data.dart';
 //  Id UMKM dipakai oleh produk (Product.umkmId) di dummy_data.dart.
 // =====================================================================
 
-const List<Umkm> daftarUmkm = [
+/// DATA AWAL 6 UMKM. Diunggah otomatis ke Firestore (koleksi "umkm")
+/// saat admin pertama kali masuk. Setelah itu yang dipakai = isi Firestore.
+const List<Umkm> daftarUmkmAwal = [
   Umkm(
     id: 'dapur-uni-rani',
+    urutan: 0,
     nama: 'Dapur Uni Rani',
     kota: 'Bukittinggi',
     kategori: 'Keripik',
@@ -28,6 +32,7 @@ const List<Umkm> daftarUmkm = [
   ),
   Umkm(
     id: 'rumah-rendang-amak',
+    urutan: 1,
     nama: 'Rumah Rendang Amak',
     kota: 'Payakumbuh',
     kategori: 'Makanan',
@@ -44,6 +49,7 @@ const List<Umkm> daftarUmkm = [
   ),
   Umkm(
     id: 'kawa-daun-aia-angek',
+    urutan: 2,
     nama: 'Kawa Daun Aia Angek',
     kota: 'Tanah Datar',
     kategori: 'Minuman',
@@ -60,6 +66,7 @@ const List<Umkm> daftarUmkm = [
   ),
   Umkm(
     id: 'kue-tradisi-uni-ema',
+    urutan: 3,
     nama: 'Kue Tradisi Uni Ema',
     kota: 'Pariaman',
     kategori: 'Camilan',
@@ -76,6 +83,7 @@ const List<Umkm> daftarUmkm = [
   ),
   Umkm(
     id: 'tenun-puti-minang',
+    urutan: 4,
     nama: 'Tenun Puti Minang',
     kota: 'Tanah Datar',
     kategori: 'Pakaian',
@@ -92,6 +100,7 @@ const List<Umkm> daftarUmkm = [
   ),
   Umkm(
     id: 'pandan-lubuak',
+    urutan: 5,
     nama: 'Pandan Lubuak',
     kota: 'Agam',
     kategori: 'Kerajinan',
@@ -108,9 +117,21 @@ const List<Umkm> daftarUmkm = [
   ),
 ];
 
-/// Cari UMKM berdasarkan id (selalu ada, karena datanya tetap).
-Umkm umkmById(String id) =>
-    daftarUmkm.firstWhere((u) => u.id == id, orElse: () => daftarUmkm.first);
+/// UMKM aktif (dari Firestore, atau data awal kalau belum ada).
+List<Umkm> get daftarUmkm => KatalogService.instance.umkm;
+
+/// Cari UMKM berdasarkan id (termasuk yang nonaktif).
+Umkm umkmById(String id) {
+  for (final u in KatalogService.instance.semuaUmkm) {
+    if (u.id == id) return u;
+  }
+  return Umkm(
+    id: id,
+    nama: 'UMKM Minang',
+    kota: 'Sumatera Barat',
+    kategori: '',
+  );
+}
 
 /// UMKM untuk satu kategori.
 Umkm? umkmKategori(String kategori) {
@@ -120,7 +141,7 @@ Umkm? umkmKategori(String kategori) {
   return null;
 }
 
-/// Semua produk milik satu UMKM.
+/// Semua produk aktif milik satu UMKM.
 List<Product> produkUmkm(String umkmId) =>
     daftarProduk.where((p) => p.umkmId == umkmId).toList();
 

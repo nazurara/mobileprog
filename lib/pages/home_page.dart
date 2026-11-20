@@ -9,6 +9,8 @@ import '../services/auth_service.dart';
 import '../services/profil_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
+import '../services/katalog_service.dart';
+import '../widgets/gambar.dart';
 import '../widgets/kartu_produk.dart';
 import '../widgets/tekan.dart';
 import 'akun_pages.dart';
@@ -40,17 +42,21 @@ class BerandaPage extends StatelessWidget {
     return Scaffold(
       body: SafeArea(
         bottom: false,
-        child: ListView(
-          padding: const EdgeInsets.only(bottom: 28),
-          children: [
-            bagian(const _Kepala(), atas: 12),
-            bagian(const _KolomCariPalsu(), atas: 18),
-            bagian(const _Banner(), atas: 20),
-            bagian(const _BagianKategori()),
-            bagian(const _BagianDirindukan()),
-            bagian(const _BagianUmkm()),
-            bagian(const _CatatanKaki(), atas: 26),
-          ],
+        // Tampilan ikut berubah saat katalog di Firestore berubah.
+        child: ListenableBuilder(
+          listenable: KatalogService.instance,
+          builder: (context, _) => ListView(
+            padding: const EdgeInsets.only(bottom: 28),
+            children: [
+              bagian(const _Kepala(), atas: 12),
+              bagian(const _KolomCariPalsu(), atas: 18),
+              bagian(const _Banner(), atas: 20),
+              bagian(const _BagianKategori()),
+              bagian(const _BagianDirindukan()),
+              bagian(const _BagianUmkm()),
+              bagian(const _CatatanKaki(), atas: 26),
+            ],
+          ),
         ),
       ),
     );
@@ -790,7 +796,7 @@ class _BagianDirindukan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final daftar = idPalingDirindukan.map(produkById).nonNulls.toList();
+    final daftar = produkUnggulan;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -902,10 +908,9 @@ class _KartuUmkmMini extends StatelessWidget {
               child: SizedBox(
                 width: 86,
                 height: double.infinity,
-                child: Image.asset(
+                child: Gambar(
                   umkm.foto,
-                  fit: BoxFit.cover,
-                  errorBuilder: (_, _, _) => Container(
+                  cadangan: Container(
                     color: w.lembut,
                     child: Icon(Icons.storefront_outlined, color: w.aksen),
                   ),

@@ -10,6 +10,8 @@ import 'pages/app_shell.dart';
 import 'pages/login_page.dart';
 import 'services/auth_service.dart';
 import 'services/data_akun.dart';
+import 'services/katalog_service.dart';
+import 'services/pesan_global.dart';
 import 'services/profil_service.dart';
 import 'theme/app_theme.dart';
 
@@ -33,6 +35,7 @@ Future<void> main() async {
   await FirebaseAuth.instance.authStateChanges().first;
   await TemaModel.instance.muat();
   ProfilService.instance;
+  KatalogService.instance.mulai(); // produk & UMKM dari Firestore
   pasangDataAkun(); // keranjang, favorit, pesanan mengikuti akun
   runApp(const WarungMinangApp());
 }
@@ -47,6 +50,7 @@ class WarungMinangApp extends StatelessWidget {
       builder: (context, _) => MaterialApp(
         title: 'Warung Minang',
         debugShowCheckedModeBanner: false,
+        scaffoldMessengerKey: kunciPesan,
         theme: AppTheme.terang,
         darkTheme: AppTheme.gelap,
         themeMode: TemaModel.instance.mode,

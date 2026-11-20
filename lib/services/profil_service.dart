@@ -8,7 +8,10 @@ import 'serialisasi.dart';
 // =====================================================================
 //  PROFIL SERVICE
 //  Data profil per akun di Firestore:
-//    users/{uid} -> telepon, alamat (daftar), alamatUtama (nomor urut)
+//    users/{uid} -> telepon, alamat (daftar), alamatUtama (nomor urut),
+//                   peran ("pembeli" | "penjual" | "admin"), umkmId
+//  peran & umkmId HANYA diatur admin (lewat Firebase Console / panel
+//  admin nanti). Aturan Firestore mencegah pengguna mengubahnya sendiri.
 //  Nama disimpan di Firebase Auth (lihat AuthService.ubahNama).
 //  Tamu tidak punya data tersimpan.
 // =====================================================================
@@ -26,6 +29,8 @@ class ProfilService extends ChangeNotifier {
   String _telepon = '';
   List<Alamat> _alamat = [];
   int _utama = 0;
+  String _peran = 'pembeli';
+  String? _umkmId;
 
   /// Pesan galat saat memuat data (null kalau aman).
   String? galat;
@@ -36,6 +41,14 @@ class ProfilService extends ChangeNotifier {
   int get indexUtama => _utama;
   int get jumlahAlamat => _alamat.length;
   Alamat? get alamatUtama => _alamat.isEmpty ? null : _alamat[_utama];
+
+  /// "pembeli", "penjual", atau "admin".
+  String get peran => _peran;
+  bool get adalahAdmin => _peran == 'admin';
+  bool get adalahPenjual => _peran == 'penjual';
+
+  /// UMKM yang dikelola akun ini (khusus penjual).
+  String? get umkmId => _umkmId;
 
   DocumentReference<Map<String, dynamic>> _dok(String uid) =>
       FirebaseFirestore.instance.collection('users').doc(uid);
@@ -49,6 +62,8 @@ class ProfilService extends ChangeNotifier {
     _telepon = '';
     _alamat = [];
     _utama = 0;
+    _peran = 'pembeli';
+    _umkmId = null;
     galat = null;
     _memuat = false;
     notifyListeners();
@@ -72,6 +87,12 @@ class ProfilService extends ChangeNotifier {
         _alamat = daftarMap(d['alamat']).map(alamatDariMap).toList();
         final u = d['alamatUtama'];
         _utama = (u is int && u >= 0 && u < _alamat.length) ? u : 0;
+        final p = '${d['peran'] ?? 'pembeli'}';
+        _peran = const ['pembeli', 'penjual', 'admin'].contains(p)
+            ? p
+            : 'pembeli';
+        final id = '${d['umkmId'] ?? ''}';
+        _umkmId = id.isEmpty ? null : id;
       }
     } catch (_) {
       if (_uid == uid) galat = 'Gagal memuat data profil.';
