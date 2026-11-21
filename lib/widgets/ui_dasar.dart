@@ -79,7 +79,7 @@ class JudulHalaman extends StatelessWidget {
                 const SizedBox(width: 6),
               ],
               Expanded(child: Text(judul, style: Huruf.judul(context, 28))),
-              if (aksi != null) aksi!,
+              ?aksi,
             ],
           ),
           if (sub != null) ...[

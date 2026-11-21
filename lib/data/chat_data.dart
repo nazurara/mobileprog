@@ -6,6 +6,8 @@ import 'package:flutter/foundation.dart';
 import '../models/product.dart';
 import '../models/umkm.dart';
 import '../services/auth_service.dart';
+import 'dummy_data.dart' show produkById;
+import 'umkm_data.dart' show produkUmkm;
 
 // =====================================================================
 //  CHAT PEMBELI <-> PENJUAL (UMKM)
@@ -15,8 +17,11 @@ import '../services/auth_service.dart';
 //        belumDibacaPembeli, belumDibacaPenjual, adaBalasan
 //    chat/{uid}_{umkmId}/pesan/{id} -> dari ("pembeli"|"penjual"),
 //        teks, waktu, otomatis, produkId
-//  Pesan pertama dibalas otomatis (Umkm.pesanOtomatis). Balasan asli
-//  penjual nanti dikirim dari panel penjual.
+//  Balasan otomatis:
+//   - pertanyaan yang cocok dengan Umkm.tanyaJawab (tombol pertanyaan
+//     cepat, atau ketikan yang memuat kata kuncinya) langsung dijawab;
+//   - pesan pertama yang tidak cocok dibalas sapaan Umkm.pesanOtomatis.
+//  Balasan asli penjual nanti dikirim dari panel penjual.
 //  Tamu: percakapan hanya disimpan selama aplikasi terbuka.
 // =====================================================================
 
@@ -166,7 +171,6 @@ class Percakapan extends ChangeNotifier {
   DocumentReference<Map<String, dynamic>>? _dok;
   StreamSubscription<QuerySnapshot<Map<String, dynamic>>>? _sub;
   List<PesanChat> _pesan = [];
-  bool _mengetik = false;
   bool _dibuang = false;
 
   List<PesanChat> get pesan => _dok == null
@@ -174,9 +178,28 @@ class Percakapan extends ChangeNotifier {
       : List.unmodifiable(_pesan);
 
   /// true saat "penjual sedang mengetik" (balasan otomatis).
-  bool get mengetik => _mengetik;
+  bool get mengetik => _mengetik > 0;
+  int _mengetik = 0;
 
-  bool get _sudahDibalas => pesan.any((p) => !p.dariSaya);
+  /// Penanda di memori supaya sapaan tidak terkirim dua kali walau
+  /// pembeli mengetuk beberapa pertanyaan dengan cepat.
+  bool _sudahDisapa = false;
+
+  bool get _pernahDibalasOtomatis =>
+      _sudahDisapa ||
+      pesan.any((p) => p.otomatis) ||
+      (ChatModel.instance.ringkasan(umkm.id)?.adaBalasan ?? false);
+
+  /// Pertanyaan cepat yang belum ditanyakan di percakapan ini.
+  List<String> get pertanyaanTersisa {
+    final sudah = pesan
+        .where((p) => p.dariSaya)
+        .map((p) => p.teks.trim().toLowerCase())
+        .toSet();
+    return umkm.pertanyaanCepat
+        .where((q) => !sudah.contains(q.trim().toLowerCase()))
+        .toList();
+  }
 
   Future<void> _tandaiDibaca() async {
     try {
@@ -206,35 +229,46 @@ class Percakapan extends ChangeNotifier {
     await dok.collection('pesan').add(p.toMap());
   }
 
+  /// Kirim pesan pembeli, lalu balas otomatis kalau:
+  ///  - pesannya cocok dengan salah satu tanya-jawab UMKM, atau
+  ///  - ini pesan pertama (sapaan selamat datang).
   Future<void> kirim(String teks) async {
     final t = teks.trim();
     if (t.isEmpty) return;
-    final perluBalasan = !_sudahDibalas;
-    try {
-      await _tulis(
-        PesanChat(
-          dari: 'pembeli',
-          teks: t,
-          waktu: DateTime.now(),
-          produkId: produk?.id,
-        ),
-        dariPembeli: true,
-      );
-    } catch (e) {
-      debugPrint('kirim chat: $e');
-      rethrow;
-    }
 
-    if (!perluBalasan) return;
-    _mengetik = true;
-    if (!_dibuang) notifyListeners();
-    await Future.delayed(const Duration(milliseconds: 1300));
-    _mengetik = false;
+    final tj = umkm.cariJawaban(t);
+    final perluSapa = !_pernahDibalasOtomatis;
+    String? balasan;
+    if (tj != null) {
+      final isi = _isiJawaban(tj.jawab);
+      balasan = perluSapa ? 'Salamaik datang, sanak! 👋\n\n$isi' : isi;
+    } else if (perluSapa) {
+      balasan = _teksSapaan();
+    }
+    if (balasan != null) _sudahDisapa = true;
+
+    await _tulis(
+      PesanChat(
+        dari: 'pembeli',
+        teks: t,
+        waktu: DateTime.now(),
+        produkId: produk?.id,
+      ),
+      dariPembeli: true,
+    );
+    if (balasan == null) return;
+
+    // "Sedang mengetik..." sebentar, sebanding panjang jawaban.
+    _mengetik++;
+    notifyListeners();
+    final jeda = 700 + (balasan.length * 6).clamp(0, 1300);
+    await Future.delayed(Duration(milliseconds: jeda));
+    _mengetik--;
     try {
       await _tulis(
         PesanChat(
           dari: 'penjual',
-          teks: _teksOtomatis(),
+          teks: balasan,
           waktu: DateTime.now(),
           otomatis: true,
         ),
@@ -243,17 +277,28 @@ class Percakapan extends ChangeNotifier {
     } catch (e) {
       debugPrint('balasan otomatis: $e');
     }
-    if (!_dibuang) notifyListeners();
+    notifyListeners();
   }
 
-  String _teksOtomatis() {
-    final p = produk;
-    if (p == null) return umkm.pesanOtomatis;
-    final varian = p.varian.isNotEmpty ? ' ${p.varian.first.label}' : '';
-    final stok = p.habis
-        ? '${p.nama} sedang habis, tapi segera kami buat lagi.'
-        : '${p.nama}$varian masih tersedia, stok ${p.stok} ${p.satuanStok}.';
-    return 'Salamaik datang, sanak! 👋\n\n$stok\n\n'
+  /// Info stok terbaru: produk yang ditanyakan, atau semua produk UMKM.
+  String _teksStok() {
+    final p = produk == null ? null : produkById(produk!.id);
+    if (p != null && p.umkmId == umkm.id) {
+      final varian = p.varian.isNotEmpty ? ' ${p.varian.first.label}' : '';
+      return p.habis
+          ? '${p.nama} sedang habis, tapi segera kami buat lagi.'
+          : '${p.nama}$varian masih tersedia, stok ${p.stok} ${p.satuanStok}.';
+    }
+    final daftar = produkUmkm(umkm.id);
+    if (daftar.isEmpty) return 'Stok sedang kami perbarui, sanak.';
+    return 'Stok saat ini:\n${daftar.map((x) => x.habis ? '• ${x.nama}: habis' : '• ${x.nama}: ${x.stok} ${x.satuanStok}').join('\n')}';
+  }
+
+  String _isiJawaban(String jawab) => jawab.replaceAll('{stok}', _teksStok());
+
+  String _teksSapaan() {
+    if (produk == null) return umkm.pesanOtomatis;
+    return 'Salamaik datang, sanak! 👋\n\n${_teksStok()}\n\n'
         'Tinggalkan pertanyaan di sini, ya. ${umkm.nama} akan membalas '
         'saat kembali.';
   }

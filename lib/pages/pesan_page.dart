@@ -100,16 +100,18 @@ class _PesanPageState extends State<PesanPage> {
                       return false;
                     }
                     if (_belumDibaca &&
-                        (chat.ringkasan(u.id)?.belumDibaca ?? 0) == 0)
+                        (chat.ringkasan(u.id)?.belumDibaca ?? 0) == 0) {
                       return false;
+                    }
                     return true;
                   }).toList()
                   // Percakapan terbaru di atas.
                   ..sort((a, b) {
                     final ta = chat.ringkasan(a.id)?.waktu;
                     final tb = chat.ringkasan(b.id)?.waktu;
-                    if (ta == null && tb == null)
+                    if (ta == null && tb == null) {
                       return a.urutan.compareTo(b.urutan);
+                    }
                     if (ta == null) return 1;
                     if (tb == null) return -1;
                     return tb.compareTo(ta);
@@ -488,7 +490,7 @@ class _ChatPageState extends State<ChatPage> {
                           ],
                           if (_chat.mengetik) const _SedangMengetik(),
                           const SizedBox(height: 8),
-                          if (u.pertanyaanCepat.isNotEmpty) ...[
+                          if (_chat.pertanyaanTersisa.isNotEmpty) ...[
                             Text(
                               'Tanyo yang lain, sanak',
                               style: Huruf.isi(
@@ -502,7 +504,7 @@ class _ChatPageState extends State<ChatPage> {
                               spacing: 8,
                               runSpacing: 8,
                               children: [
-                                for (final q in u.pertanyaanCepat)
+                                for (final q in _chat.pertanyaanTersisa)
                                   Tekan(
                                     onTap: () => _kirim(q),
                                     child: Container(

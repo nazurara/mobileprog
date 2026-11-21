@@ -28,7 +28,32 @@ const List<Umkm> daftarUmkmAwal = [
         'Salamaik datang, sanak! 👋\n\nSanjai kami digoreng harian di '
         'Bukittinggi. Tinggalkan pertanyaan di sini, ya. Uni akan membalas '
         'saat kembali.',
-    pertanyaanCepat: ['Tahan berapa lama?', 'Kapan dikirim?'],
+    tanyaJawab: [
+      TanyaJawab(
+        'Tahan berapa lama?',
+        'Sanjai kami tahan sampai 60 hari kalau disimpan kering dan '
+            'tertutup rapat. Setelah dibuka, sebaiknya habis dalam 1–2 '
+            'minggu supaya tetap renyah.',
+        kunci: ['tahan', 'awet', 'kedaluwarsa', 'expired', 'basi'],
+      ),
+      TanyaJawab(
+        'Kapan dikirim?',
+        'Pesanan yang dibayar sebelum pukul 14.00 WIB dikemas hari itu '
+            'juga, lalu dikirim besok pagi dari Bukittinggi.',
+        kunci: ['kirim', 'dikirim', 'pengiriman', 'sampai'],
+      ),
+      TanyaJawab(
+        'Seberapa pedas?',
+        'Sanjai Balado rasanya manis-pedas sedang. Kalau kurang suka '
+            'pedas, Sanjai Original pilihan yang aman.',
+        kunci: ['pedas', 'cabai', 'lado'],
+      ),
+      TanyaJawab(
+        'Stok masih ada?',
+        '{stok}',
+        kunci: ['stok', 'ready', 'tersedia', 'habis', 'sisa'],
+      ),
+    ],
   ),
   Umkm(
     id: 'rumah-rendang-amak',
@@ -45,7 +70,31 @@ const List<Umkm> daftarUmkmAwal = [
     pesanOtomatis:
         'Salamaik datang, sanak! Pesanan rendang sanak akan kami siapkan '
         'dengan sepenuh hati. Ada yang ingin ditanyakan?',
-    pertanyaanCepat: ['Tahan berapa hari?', 'Bisa kirim luar pulau?'],
+    tanyaJawab: [
+      TanyaJawab(
+        'Tahan berapa hari?',
+        'Rendang tersegel tahan 30 hari di suhu ruang. Setelah dibuka, '
+            'simpan di kulkas dan habiskan dalam 7 hari.',
+        kunci: ['tahan', 'awet', 'kedaluwarsa', 'expired', 'basi'],
+      ),
+      TanyaJawab(
+        'Bisa kirim luar pulau?',
+        'Bisa, sanak. Rendang kering kami dikemas vakum, jadi aman '
+            'dikirim ke seluruh Indonesia.',
+        kunci: ['luar pulau', 'luar kota', 'jawa', 'kirim', 'pengiriman'],
+      ),
+      TanyaJawab(
+        'Seberapa pedas?',
+        'Pedasnya sedang, khas Payakumbuh. Masih bisa dinikmati yang '
+            'kurang suka pedas.',
+        kunci: ['pedas', 'cabai', 'lado'],
+      ),
+      TanyaJawab(
+        'Stok masih ada?',
+        '{stok}',
+        kunci: ['stok', 'ready', 'tersedia', 'habis', 'sisa'],
+      ),
+    ],
   ),
   Umkm(
     id: 'kawa-daun-aia-angek',
@@ -62,7 +111,32 @@ const List<Umkm> daftarUmkmAwal = [
     pesanOtomatis:
         'Salamaik datang, sanak! Kawa daun bisa diseduh panas atau dingin. '
         'Silakan tanya cara menyeduhnya.',
-    pertanyaanCepat: ['Cara menyeduh?', 'Mengandung kafein?'],
+    tanyaJawab: [
+      TanyaJawab(
+        'Cara menyeduh?',
+        'Seduh 1 sendok makan kawa daun dengan 250 ml air mendidih, '
+            'diamkan 5 menit, lalu saring. Tambahkan gula aren kalau suka '
+            'manis.',
+        kunci: ['seduh', 'menyeduh', 'cara', 'buat'],
+      ),
+      TanyaJawab(
+        'Mengandung kafein?',
+        'Ya, kawa daun mengandung kafein, tapi lebih ringan daripada kopi '
+            'biji.',
+        kunci: ['kafein', 'kopi', 'begadang'],
+      ),
+      TanyaJawab(
+        'Tahan berapa lama?',
+        'Tahan 6 bulan dalam kemasan tertutup. Simpan jauh dari tempat '
+            'lembap.',
+        kunci: ['tahan', 'awet', 'kedaluwarsa', 'expired'],
+      ),
+      TanyaJawab(
+        'Stok masih ada?',
+        '{stok}',
+        kunci: ['stok', 'ready', 'tersedia', 'habis', 'sisa'],
+      ),
+    ],
   ),
   Umkm(
     id: 'kue-tradisi-uni-ema',
@@ -79,7 +153,31 @@ const List<Umkm> daftarUmkmAwal = [
     pesanOtomatis:
         'Salamaik datang, sanak! Kue kami dikemas rapat supaya tetap renyah '
         'sampai tujuan.',
-    pertanyaanCepat: ['Tahan berapa lama?', 'Ada isi lain?'],
+    tanyaJawab: [
+      TanyaJawab(
+        'Tahan berapa lama?',
+        'Arai Pinang dan Karak Kaliang tahan 45–60 hari dalam wadah rapat. '
+            'Bolu Kemojo lebih cepat, sekitar 5 hari.',
+        kunci: ['tahan', 'awet', 'kedaluwarsa', 'expired', 'basi'],
+      ),
+      TanyaJawab(
+        'Ada isi lain?',
+        'Arai Pinang ada ukuran 200 g dan 400 g, Bolu Kemojo ada isi 12 '
+            'dan isi 24.',
+        kunci: ['isi', 'ukuran', 'gram', 'varian'],
+      ),
+      TanyaJawab(
+        'Aman untuk anak?',
+        'Aman, sanak. Tidak pedas dan tanpa pengawet. Perlu diingat, Arai '
+            'Pinang dan Bolu Kemojo mengandung telur.',
+        kunci: ['anak', 'alergi', 'telur', 'pengawet'],
+      ),
+      TanyaJawab(
+        'Stok masih ada?',
+        '{stok}',
+        kunci: ['stok', 'ready', 'tersedia', 'habis', 'sisa'],
+      ),
+    ],
   ),
   Umkm(
     id: 'tenun-puti-minang',
@@ -96,7 +194,31 @@ const List<Umkm> daftarUmkmAwal = [
     pesanOtomatis:
         'Salamaik datang, sanak! Silakan tanya pilihan motif dan warna '
         'songketnya.',
-    pertanyaanCepat: ['Ada motif lain?', 'Berapa lama menenun?'],
+    tanyaJawab: [
+      TanyaJawab(
+        'Ada motif lain?',
+        'Saat ini tersedia motif pucuk rabuang warna Marun dan Hitam. '
+            'Motif lain bisa dipesan khusus, tanyakan di sini, ya.',
+        kunci: ['motif', 'corak', 'warna'],
+      ),
+      TanyaJawab(
+        'Berapa lama menenun?',
+        'Satu helai songket ditenun dengan tangan sekitar 2–4 minggu, '
+            'tergantung rumitnya motif. Karena itu stoknya terbatas.',
+        kunci: ['menenun', 'tenun', 'pengerjaan', 'pesan khusus'],
+      ),
+      TanyaJawab(
+        'Cara merawat?',
+        'Cukup dicuci kering (dry clean), simpan terlipat dengan kertas '
+            'minyak, dan hindari sinar matahari langsung.',
+        kunci: ['rawat', 'merawat', 'cuci', 'simpan'],
+      ),
+      TanyaJawab(
+        'Stok masih ada?',
+        '{stok}',
+        kunci: ['stok', 'ready', 'tersedia', 'habis', 'sisa'],
+      ),
+    ],
   ),
   Umkm(
     id: 'pandan-lubuak',
@@ -113,7 +235,31 @@ const List<Umkm> daftarUmkmAwal = [
     pesanOtomatis:
         'Salamaik datang, sanak! Ukuran anyaman bisa dilihat di deskripsi. '
         'Mau tanya warna lain?',
-    pertanyaanCepat: ['Ada ukuran lain?', 'Bisa pesan warna?'],
+    tanyaJawab: [
+      TanyaJawab(
+        'Ada ukuran lain?',
+        'Ukuran standar 25 × 18 × 12 cm. Ukuran lain bisa dipesan khusus, '
+            'pengerjaannya sekitar 1 minggu.',
+        kunci: ['ukuran', 'besar', 'kecil', 'cm'],
+      ),
+      TanyaJawab(
+        'Bisa pesan warna?',
+        'Bisa. Selain Natural dan Merah, kami bisa membuat aksen hijau atau '
+            'kuning untuk pesanan khusus.',
+        kunci: ['warna', 'hijau', 'kuning', 'custom'],
+      ),
+      TanyaJawab(
+        'Cara merawat?',
+        'Bersihkan dengan lap kering dan simpan di tempat yang tidak lembap '
+            'supaya anyaman awet.',
+        kunci: ['rawat', 'merawat', 'bersih', 'jamur'],
+      ),
+      TanyaJawab(
+        'Stok masih ada?',
+        '{stok}',
+        kunci: ['stok', 'ready', 'tersedia', 'habis', 'sisa'],
+      ),
+    ],
   ),
 ];
 

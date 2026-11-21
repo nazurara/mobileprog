@@ -71,7 +71,9 @@ class KatalogService extends ChangeNotifier {
 
     _subUmkm = db.collection('umkm').snapshots().listen((s) {
       if (s.docs.isEmpty) return;
-      _umkm = _urutUmkm(s.docs.map((d) => Umkm.fromMap(d.id, d.data())));
+      _umkm = _urutUmkm(
+        s.docs.map((d) => _lengkapi(Umkm.fromMap(d.id, d.data()))),
+      );
       notifyListeners();
     }, onError: (Object e) => debugPrint('katalog umkm: $e'));
 
@@ -104,6 +106,16 @@ class KatalogService extends ChangeNotifier {
     // Jangan membuat aplikasi menunggu terlalu lama kalau koneksi lambat.
     Future.delayed(const Duration(seconds: 5), _tandaiSiap);
     ProfilService.instance.addListener(_cekUnggah);
+  }
+
+  /// Data UMKM di Firestore yang diunggah sebelum ada fitur tanya-jawab
+  /// belum punya daftar jawaban otomatis: pakai milik data awal.
+  Umkm _lengkapi(Umkm u) {
+    if (u.tanyaJawab.isNotEmpty) return u;
+    for (final a in daftarUmkmAwal) {
+      if (a.id == u.id) return u.denganTanyaJawab(a.tanyaJawab);
+    }
+    return u;
   }
 
   void _tandaiSiap() {
