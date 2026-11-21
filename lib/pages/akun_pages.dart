@@ -2,6 +2,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
 import '../theme/app_theme.dart';
+
 import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
@@ -621,10 +622,7 @@ class _KartuAlamat extends StatelessWidget {
             style: const TextStyle(fontWeight: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          Text(
-            alamat.lengkap,
-            style: TextStyle(color: teksRedup, height: 1.4),
-          ),
+          Text(alamat.lengkap, style: TextStyle(color: teksRedup, height: 1.4)),
           const SizedBox(height: 6),
           Row(
             children: [

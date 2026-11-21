@@ -12,7 +12,6 @@ import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import 'akun_pages.dart';
 import 'app_shell.dart' show TabToko, bukaTab;
-import 'lacak_pesanan_page.dart' show TrackingModel;
 import 'login_page.dart';
 import 'pesan_page.dart' show bukaPesan;
 import 'riwayat_pesanan_page.dart';
@@ -42,7 +41,6 @@ class ProfilPage extends StatelessWidget {
           ProfilService.instance,
           PesananModel.instance,
           FavoritModel.instance,
-          TrackingModel.instance,
           ChatModel.instance,
           UlasanModel.instance,
           TemaModel.instance,
@@ -324,21 +322,20 @@ class _PesananAmbo extends StatelessWidget {
     Penyegar.ikuti(context);
     final w = context.wm;
     final daftar = PesananModel.instance.daftar;
-    final t = TrackingModel.instance;
     final u = UlasanModel.instance;
 
     int hitung(bool Function(Pesanan) syarat) => daftar.where(syarat).length;
-    bool dikemas(Pesanan p) => p.status == StatusPesanan.dikemas;
 
-    final belumBayar = hitung(
-      (p) => p.status == StatusPesanan.menungguPembayaran,
+    final belumBayar = hitung((p) => p.status == StatusPesanan.menunggu);
+    final sedangDikemas = hitung(
+      (p) =>
+          p.status == StatusPesanan.dibayar ||
+          p.status == StatusPesanan.dikemas,
     );
-    final sedangDikemas = hitung((p) => dikemas(p) && t.tahap(p) == 0);
-    final dikirim = hitung((p) => dikemas(p) && t.tahap(p) == 1);
+    final dikirim = hitung((p) => p.status == StatusPesanan.dikirim);
     final ulasan = hitung(
       (p) =>
-          dikemas(p) &&
-          t.tahap(p) == 2 &&
+          p.status == StatusPesanan.selesai &&
           p.barang.any((b) => u.ulasanDari(p.no, b.produk.id) == null),
     );
 

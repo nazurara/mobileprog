@@ -94,6 +94,16 @@ class ProfilService extends ChangeNotifier {
         final id = '${d['umkmId'] ?? ''}';
         _umkmId = id.isEmpty ? null : id;
       }
+      // Catat nama & email supaya admin bisa menemukan akun ini
+      // di halaman Kelola akun.
+      final auth = AuthService.instance;
+      _dok(uid)
+          .set({
+            'nama': auth.namaTampil,
+            'email': auth.user?.email ?? '',
+            'terakhirMasuk': FieldValue.serverTimestamp(),
+          }, SetOptions(merge: true))
+          .catchError((Object e) => debugPrint('profil: $e'));
     } catch (_) {
       if (_uid == uid) galat = 'Gagal memuat data profil.';
     }

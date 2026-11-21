@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -12,76 +11,27 @@ import '../theme/responsive.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import '../widgets/ulasan_widgets.dart' show TombolUlasan;
-import 'pesan_page.dart';
+import 'pesan_page.dart' show bukaChat;
 
 // =====================================================================
 //  LACAK PESANAN
-//  Satu pesanan bisa berisi beberapa kiriman (satu per UMKM). Tiap
-//  kiriman punya resi, peta ilustrasi, dan perjalanan sendiri.
-//
-//  Tracking masih SIMULASI: tahapnya dihitung dari waktu mulai dikemas
-//  (Pesanan.mulaiKemas, tersimpan di Firebase), jadi tetap berjalan
-//  walau aplikasi ditutup. Mau lebih cepat/lambat? Ubah dua angka ini.
-//  Nanti, kalau panel penjual sudah ada, status asli dari penjual
-//  tinggal menggantikan isi tahap() dan waktu().
+//  Satu checkout bisa berisi beberapa kiriman (satu per UMKM). Status
+//  tiap kiriman diubah oleh PENJUAL dari panel "Toko saya" dan langsung
+//  terlihat di sini (real-time dari Firestore).
 // =====================================================================
 
-/// Lama dari "Dikemas" sampai "Dijemput kurir".
-const Duration _jedaKemas = Duration(minutes: 2);
-
-/// Lama dari "Dijemput kurir" sampai "Tiba".
-const Duration _jedaKirim = Duration(minutes: 5);
-
-class TrackingModel extends ChangeNotifier {
-  TrackingModel._() {
-    Timer.periodic(const Duration(seconds: 10), (_) => notifyListeners());
-  }
-  static final TrackingModel instance = TrackingModel._();
-
-  /// Cadangan untuk pesanan lama yang belum punya waktu mulai.
-  void mulai(Pesanan p) {
-    if (p.status != StatusPesanan.dikemas || p.mulaiKemas != null) return;
-    p.mulaiKemas = DateTime.now();
-    scheduleMicrotask(PesananModel.instance.perbarui);
-  }
-
-  /// 0 = dikemas, 1 = dikirim, 2 = tiba.
-  int tahap(Pesanan p) {
-    final m = p.mulaiKemas;
-    if (m == null) return 0;
-    final s = DateTime.now().difference(m);
-    if (s >= _jedaKemas + _jedaKirim) return 2;
-    return s >= _jedaKemas ? 1 : 0;
-  }
-
-  /// Waktu sebuah tahap tercapai (null kalau belum).
-  DateTime? waktu(Pesanan p, int tahap) {
-    final m = p.mulaiKemas;
-    if (m == null) return null;
-    final jeda = [Duration.zero, _jedaKemas, _jedaKemas + _jedaKirim];
-    final t = m.add(jeda[tahap]);
-    return t.isAfter(DateTime.now()) ? null : t;
-  }
-
-  /// Waktu paket tiba di hub kota tujuan (di tengah perjalanan).
-  DateTime? waktuHub(Pesanan p) {
-    final m = p.mulaiKemas;
-    if (m == null) return null;
-    final t = m.add(_jedaKemas + _jedaKirim * 0.6);
-    return t.isAfter(DateTime.now()) ? null : t;
-  }
-
-  /// Posisi truk di peta: 0 (di toko) sampai 1 (sampai tujuan).
-  double progres(Pesanan p) {
-    final m = p.mulaiKemas;
-    if (m == null) return 0;
-    final jalan = DateTime.now().difference(m) - _jedaKemas;
-    if (jalan.isNegative) return 0;
-    return (jalan.inMilliseconds / _jedaKirim.inMilliseconds).clamp(0.0, 1.0);
-  }
-}
+/// Posisi truk di peta menurut status (0 = di toko, 1 = sampai).
+double progresStatus(StatusPesanan s) => switch (s) {
+  StatusPesanan.menunggu ||
+  StatusPesanan.dibayar ||
+  StatusPesanan.dibatalkan => 0,
+  StatusPesanan.dikemas => 0.06,
+  StatusPesanan.dikirim => 0.58,
+  StatusPesanan.selesai => 1,
+};
 
 class LacakPesananPage extends StatefulWidget {
+  /// Salah satu kiriman; kiriman lain dengan nomor sama tampil sebagai tab.
   final Pesanan pesanan;
 
   const LacakPesananPage({super.key, required this.pesanan});
@@ -91,15 +41,94 @@ class LacakPesananPage extends StatefulWidget {
 }
 
 class _LacakPesananPageState extends State<LacakPesananPage> {
-  int _kiriman = 0;
+  late String _idAktif = widget.pesanan.id;
+  bool _memproses = false;
 
-  @override
-  void initState() {
-    super.initState();
-    TrackingModel.instance.mulai(widget.pesanan);
+  Future<void> _ubah(
+    Pesanan p,
+    StatusPesanan s,
+    String ket,
+    String pesan,
+  ) async {
+    setState(() => _memproses = true);
+    try {
+      await PesananService.ubahStatus(p, s, ket: ket);
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(SnackBar(content: Text(pesan)));
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Gagal memperbarui pesanan. Coba lagi.'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _memproses = false);
+    }
   }
 
-  void _hubungiKurir(Umkm umkm, String resi) {
+  Future<void> _batalkan(Pesanan p) async {
+    final nama = umkmById(p.umkmId).nama;
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Batalkan pesanan?', style: Huruf.judul(ctx, 20)),
+        content: Text(
+          p.perluRefund
+              ? 'Kiriman dari $nama akan dibatalkan. Dana ${formatRupiah(p.total)} '
+                    'dikembalikan ke ${p.metodeBayar} dalam 1–3 hari kerja.'
+              : 'Kiriman dari $nama akan dibatalkan.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Tidak'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Ya, batalkan'),
+          ),
+        ],
+      ),
+    );
+    if (ya != true || !mounted) return;
+    setState(() => _memproses = true);
+    try {
+      final refund = await PesananService.batalkan(
+        p,
+        ket: 'Dibatalkan pembeli',
+      );
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          SnackBar(
+            content: Text(
+              refund == null
+                  ? 'Pesanan dibatalkan'
+                  : 'Pesanan dibatalkan. Dana ${formatRupiah(refund.jumlah)} sedang dikembalikan.',
+            ),
+          ),
+        );
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text('Gagal membatalkan pesanan. Coba lagi.'),
+          ),
+        );
+    } finally {
+      if (mounted) setState(() => _memproses = false);
+    }
+  }
+
+  void _hubungiKurir(Pesanan p, Umkm umkm) {
     showModalBottomSheet<void>(
       context: context,
       constraints: const BoxConstraints(maxWidth: 560),
@@ -115,8 +144,8 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                 Text('Hubungi kurir', style: Huruf.judul(ctx, 22)),
                 const SizedBox(height: 6),
                 Text(
-                  'Pelacakan masih simulasi, jadi kurir belum bisa dihubungi '
-                  'langsung. Tanyakan ke penjual atau salin nomor resi.',
+                  'Kurir belum terhubung langsung ke aplikasi. Gunakan nomor resi '
+                  'untuk melacak di situs ekspedisi, atau tanyakan ke penjual.',
                   style: Huruf.isi(ctx, 13, warna: w.teksLembut, tinggi: 1.45),
                 ),
                 const SizedBox(height: 16),
@@ -133,7 +162,7 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                               style: Huruf.isi(ctx, 11.5, warna: w.teksLembut),
                             ),
                             Text(
-                              resi,
+                              p.resi,
                               style: Huruf.isi(ctx, 15, tebal: FontWeight.w700),
                             ),
                           ],
@@ -142,7 +171,7 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                       Tekan(
                         tooltip: 'Salin',
                         onTap: () {
-                          Clipboard.setData(ClipboardData(text: resi));
+                          Clipboard.setData(ClipboardData(text: p.resi));
                           Navigator.pop(ctx);
                           ScaffoldMessenger.of(context)
                             ..hideCurrentSnackBar()
@@ -164,10 +193,7 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                   ikon: Icons.chat_bubble_outline_rounded,
                   onPressed: () {
                     Navigator.pop(ctx);
-                    Navigator.push(
-                      context,
-                      MaterialPageRoute(builder: (_) => ChatPage(umkm: umkm)),
-                    );
+                    bukaChat(context, umkm);
                   },
                 ),
               ],
@@ -178,26 +204,99 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
     );
   }
 
+  Widget _tombolBawah(Pesanan p, Umkm umkm) {
+    Widget dua(Widget a, Widget b) => Row(
+      children: [
+        Expanded(child: a),
+        const SizedBox(width: 12),
+        Expanded(child: b),
+      ],
+    );
+    final tanya = TombolUtama(
+      teks: 'Tanya penjual',
+      sekunder: true,
+      onPressed: () => bukaChat(context, umkm),
+    );
+
+    switch (p.status) {
+      case StatusPesanan.menunggu:
+        return dua(
+          TombolUtama(
+            teks: 'Batalkan',
+            sekunder: true,
+            onPressed: _memproses ? null : () => _batalkan(p),
+          ),
+          TombolUtama(
+            teks: 'Sudah bayar',
+            memuat: _memproses,
+            onPressed: () => _ubah(
+              p,
+              StatusPesanan.dibayar,
+              'Pembayaran diterima',
+              'Pembayaran diterima',
+            ),
+          ),
+        );
+      case StatusPesanan.dikirim:
+        return dua(
+          TombolUtama(
+            teks: 'Hubungi kurir',
+            sekunder: true,
+            onPressed: () => _hubungiKurir(p, umkm),
+          ),
+          TombolUtama(
+            teks: 'Pesanan diterima',
+            memuat: _memproses,
+            onPressed: () => _ubah(
+              p,
+              StatusPesanan.selesai,
+              'Diterima pembeli',
+              'Terima kasih! Jangan lupa beri ulasan, ya.',
+            ),
+          ),
+        );
+      case StatusPesanan.dibayar:
+      case StatusPesanan.dikemas:
+        return dua(
+          TombolUtama(
+            teks: 'Batalkan pesanan',
+            sekunder: true,
+            memuat: _memproses,
+            onPressed: _memproses ? null : () => _batalkan(p),
+          ),
+          TombolUtama(
+            teks: 'Tanya penjual',
+            onPressed: () => bukaChat(context, umkm),
+          ),
+        );
+      default:
+        return tanya;
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
-    final p = widget.pesanan;
     final tepi = context.tepi;
 
     return ListenableBuilder(
-      listenable: Listenable.merge([
-        TrackingModel.instance,
-        PesananModel.instance,
-      ]),
+      listenable: PesananModel.instance,
       builder: (context, _) {
-        final kiriman = p.kiriman.entries.toList();
-        final i = _kiriman.clamp(0, kiriman.length - 1);
-        final umkm = umkmById(kiriman[i].key);
-        final barang = kiriman[i].value;
-        final resi = p.resi(umkm.id);
+        final model = PesananModel.instance;
+        final grup = model.grup(widget.pesanan.no);
+        final daftar = grup.isEmpty ? [widget.pesanan] : grup;
+        final p = daftar.firstWhere(
+          (x) => x.id == _idAktif,
+          orElse: () => daftar.first,
+        );
+        final umkm = umkmById(p.umkmId);
         final lebar = context.lebarLayar >= 900;
 
         final kiri = <Widget>[
-          _KartuStatus(pesanan: p, resi: resi),
+          _KartuStatus(pesanan: p, umkm: umkm),
+          if (p.refund != null) ...[
+            const SizedBox(height: 14),
+            _KartuRefund(refund: p.refund!),
+          ],
           const SizedBox(height: 14),
           _KartuPeta(pesanan: p, umkm: umkm),
         ];
@@ -206,7 +305,7 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
           const SizedBox(height: 18),
           _KartuAlamat(alamat: p.alamat),
           const SizedBox(height: 14),
-          _KartuBarang(pesanan: p, barang: barang),
+          _KartuBarang(pesanan: p),
         ];
 
         return Scaffold(
@@ -220,21 +319,22 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const JudulHalaman('Lacak pesanan'),
+                      JudulHalaman('Lacak pesanan', sub: 'No. ${p.no}'),
                       const SizedBox(height: 12),
-                      if (kiriman.length > 1) ...[
+                      if (daftar.length > 1) ...[
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
                           child: Row(
                             children: [
-                              for (var k = 0; k < kiriman.length; k++)
+                              for (var k = 0; k < daftar.length; k++)
                                 Padding(
                                   padding: const EdgeInsets.only(right: 8),
                                   child: _ChipKiriman(
                                     label:
-                                        'Kiriman ${k + 1} • ${kiriman[k].value.first.produk.nama.split(' ').last}',
-                                    aktif: k == i,
-                                    onTap: () => setState(() => _kiriman = k),
+                                        'Kiriman ${k + 1} • ${daftar[k].barang.first.produk.nama.split(' ').last}',
+                                    aktif: daftar[k].id == p.id,
+                                    onTap: () =>
+                                        setState(() => _idAktif = daftar[k].id),
                                   ),
                                 ),
                             ],
@@ -245,7 +345,7 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                       AnimatedSwitcher(
                         duration: const Duration(milliseconds: 300),
                         child: KeyedSubtree(
-                          key: ValueKey(i),
+                          key: ValueKey(p.id),
                           child: lebar
                               ? Row(
                                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -277,11 +377,7 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
                 heightFactor: 1,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(maxWidth: 560),
-                  child: TombolUtama(
-                    teks: 'Hubungi kurir',
-                    sekunder: true,
-                    onPressed: () => _hubungiKurir(umkm, resi),
-                  ),
+                  child: _tombolBawah(p, umkm),
                 ),
               ),
             ),
@@ -333,42 +429,31 @@ class _ChipKiriman extends StatelessWidget {
   }
 }
 
-/// Status, perkiraan tiba, layanan + no. resi.
 class _KartuStatus extends StatelessWidget {
   final Pesanan pesanan;
-  final String resi;
+  final Umkm umkm;
 
-  const _KartuStatus({required this.pesanan, required this.resi});
+  const _KartuStatus({required this.pesanan, required this.umkm});
 
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
     final p = pesanan;
-    final model = TrackingModel.instance;
     final kurir = kurirDariNama(p.kurir);
-    final tahap = model.tahap(p);
+    final perkiraan = (p.waktuStatus(StatusPesanan.dikirim) ?? p.waktu).add(
+      Duration(days: kurir.hari),
+    );
 
-    late final String status;
-    late final Color warna;
-    late final String judul;
-    if (p.status == StatusPesanan.menungguPembayaran) {
-      status = 'Menunggu pembayaran';
-      warna = Colors.orange.shade800;
-      judul = 'Bayar sebelum ${formatTanggal(p.batasBayar)}';
-    } else if (p.status == StatusPesanan.dibatalkan) {
-      status = 'Dibatalkan';
-      warna = Colors.grey;
-      judul = 'Pesanan dibatalkan';
-    } else if (tahap == 2) {
-      status = 'Sudah tiba';
-      warna = w.hijau;
-      judul = 'Tiba ${formatTanggal(model.waktu(p, 2)!)}';
-    } else {
-      status = tahap == 1 ? 'Dalam perjalanan' : 'Sedang dikemas';
-      warna = w.hijau;
-      final perkiraan = p.waktu.add(Duration(days: kurir.hari));
-      judul = 'Tiba ${formatTanggalPendek(perkiraan)}, sebelum 18.00';
-    }
+    final judul = switch (p.status) {
+      StatusPesanan.menunggu => 'Bayar sebelum ${formatTanggal(p.batasBayar)}',
+      StatusPesanan.dibayar => 'Menunggu konfirmasi ${umkm.nama}',
+      StatusPesanan.dikemas || StatusPesanan.dikirim =>
+        'Tiba ${formatTanggalPendek(perkiraan)}, sebelum 18.00',
+      StatusPesanan.selesai =>
+        'Diterima ${formatTanggal(p.waktuStatus(StatusPesanan.selesai) ?? p.waktu)}',
+      StatusPesanan.dibatalkan => 'Pesanan dibatalkan',
+    };
+    final warna = warnaStatus(p.status);
 
     return Kartu(
       child: Column(
@@ -381,7 +466,7 @@ class _KartuStatus extends StatelessWidget {
               borderRadius: BorderRadius.circular(20),
             ),
             child: Text(
-              status,
+              labelStatus(p.status),
               style: Huruf.isi(
                 context,
                 11.5,
@@ -394,7 +479,7 @@ class _KartuStatus extends StatelessWidget {
           Text(judul, style: Huruf.judul(context, 21)),
           const SizedBox(height: 6),
           Text(
-            '${kurir.nama}  •  $resi',
+            '${kurir.nama}  •  ${p.resi.isEmpty ? 'No. resi menyusul' : p.resi}',
             style: Huruf.isi(context, 12.5, warna: w.teksLembut),
           ),
         ],
@@ -403,8 +488,6 @@ class _KartuStatus extends StatelessWidget {
   }
 }
 
-/// Peta ilustrasi: rute putus-putus dari kota UMKM ke kota tujuan, truk
-/// bergerak sesuai progres.
 class _KartuPeta extends StatelessWidget {
   final Pesanan pesanan;
   final Umkm umkm;
@@ -414,7 +497,6 @@ class _KartuPeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final progres = TrackingModel.instance.progres(pesanan);
     final tujuan = pesanan.alamat.kota.replaceFirst(
       RegExp(r'^(Kota|Kabupaten|Kab\.)\s+', caseSensitive: false),
       '',
@@ -425,14 +507,14 @@ class _KartuPeta extends StatelessWidget {
       child: AspectRatio(
         aspectRatio: 2.0,
         child: TweenAnimationBuilder<double>(
-          tween: Tween(end: progres),
-          duration: const Duration(milliseconds: 900),
+          tween: Tween(end: progresStatus(pesanan.status)),
+          duration: const Duration(milliseconds: 1200),
           curve: Curves.easeInOutCubic,
           builder: (context, t, _) => CustomPaint(
             painter: _PetaPainter(
               progres: t,
               asal: umkm.kota,
-              tujuan: tujuan,
+              tujuan: tujuan.isEmpty ? 'Tujuan' : tujuan,
               gelap: context.modeGelap,
               warnaRute: w.aksen,
               warnaTeks: w.teks,
@@ -473,7 +555,6 @@ class _PetaPainter extends CustomPainter {
 
   @override
   void paint(Canvas canvas, Size s) {
-    // Latar dan "sungai"
     canvas.drawRect(
       Offset.zero & s,
       Paint()
@@ -485,7 +566,6 @@ class _PetaPainter extends CustomPainter {
         ..color = gelap ? const Color(0xFF263437) : const Color(0xFFC9DCD8),
     );
 
-    // Jalan-jalan
     final jalan = Paint()
       ..color = gelap ? const Color(0xFF3B3034) : Colors.white
       ..strokeWidth = s.height * 0.07
@@ -506,7 +586,6 @@ class _PetaPainter extends CustomPainter {
       );
     }
 
-    // Titik rute: asal (kanan atas) -> tujuan (kiri bawah)
     final titik = [
       Offset(s.width * 0.86, s.height * 0.16),
       Offset(s.width * 0.80, s.height * 0.40),
@@ -519,7 +598,6 @@ class _PetaPainter extends CustomPainter {
       rute.lineTo(t.dx, t.dy);
     }
 
-    // Garis putus-putus
     final cat = Paint()
       ..color = warnaRute
       ..strokeWidth = 4
@@ -533,7 +611,6 @@ class _PetaPainter extends CustomPainter {
       }
     }
 
-    // Pin asal & tujuan
     void pin(Offset o, String label, bool kanan) {
       canvas.drawCircle(o, 9, Paint()..color = Colors.white);
       canvas.drawCircle(
@@ -564,7 +641,6 @@ class _PetaPainter extends CustomPainter {
     pin(titik.first, asal, true);
     pin(titik.last, tujuan, false);
 
-    // Truk
     final metrik = rute.computeMetrics().first;
     final pos =
         metrik.getTangentForOffset(metrik.length * progres)?.position ??
@@ -598,62 +674,32 @@ class _PetaPainter extends CustomPainter {
       old.tujuan != tujuan;
 }
 
-class _Langkah {
-  final String judul;
-  final String ket;
-  final DateTime waktu;
-  const _Langkah(this.judul, this.ket, this.waktu);
-}
-
-/// "Perjalanan oleh-olehmu": langkah yang sudah terjadi, terbaru di atas.
+/// "Perjalanan oleh-olehmu": dari riwayat status, terbaru di atas.
 class _Perjalanan extends StatelessWidget {
   final Pesanan pesanan;
   final Umkm umkm;
 
   const _Perjalanan({required this.pesanan, required this.umkm});
 
+  String _judul(StatusPesanan s) => switch (s) {
+    StatusPesanan.menunggu => 'Pesanan dibuat',
+    StatusPesanan.dibayar => 'Pembayaran dikonfirmasi',
+    StatusPesanan.dikemas => 'Dikemas oleh ${umkm.nama}',
+    StatusPesanan.dikirim => 'Dijemput kurir di ${umkm.kota}',
+    StatusPesanan.selesai => 'Pesanan diterima',
+    StatusPesanan.dibatalkan => 'Pesanan dibatalkan',
+  };
+
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
     final p = pesanan;
-    final m = TrackingModel.instance;
-    final tujuan = p.alamat.kota;
-
-    final langkah = <_Langkah>[
-      _Langkah('Pesanan dibuat', p.metodeBayar, p.waktu),
-      if (p.status == StatusPesanan.dikemas && p.mulaiKemas != null) ...[
-        _Langkah(
-          'Pembayaran dikonfirmasi',
-          'Terima kasih, sanak',
-          p.mulaiKemas!,
-        ),
-        _Langkah(
-          'Dikemas oleh ${umkm.nama}',
-          'Dikemas rapi dengan tangan',
-          p.mulaiKemas!.add(const Duration(seconds: 20)),
-        ),
-        if (m.waktu(p, 1) != null)
-          _Langkah(
-            'Dijemput kurir di ${umkm.kota}',
-            'Paket dalam perjalanan',
-            m.waktu(p, 1)!,
-          ),
-        if (m.waktuHub(p) != null)
-          _Langkah(
-            'Paket tiba di hub $tujuan',
-            'Sedang disortir',
-            m.waktuHub(p)!,
-          ),
-        if (m.waktu(p, 2) != null)
-          _Langkah(
-            'Tiba di alamat sanak',
-            'Selamat menikmati oleh-olehnya!',
-            m.waktu(p, 2)!,
-          ),
-      ],
-      if (p.status == StatusPesanan.dibatalkan)
-        _Langkah('Pesanan dibatalkan', 'Tidak ada biaya yang ditagih', p.waktu),
-    ].reversed.toList();
+    final langkah =
+        (p.riwayat.isEmpty
+                ? [RiwayatStatus(StatusPesanan.menunggu, p.waktu)]
+                : p.riwayat)
+            .reversed
+            .toList();
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
@@ -680,7 +726,9 @@ class _Perjalanan extends StatelessWidget {
                             shape: BoxShape.circle,
                           ),
                           child: Icon(
-                            Icons.check_rounded,
+                            langkah[i].status == StatusPesanan.dibatalkan
+                                ? Icons.close_rounded
+                                : Icons.check_rounded,
                             size: i == 0 ? 14 : 11,
                             color: i == 0 ? Colors.white : w.aksen,
                           ),
@@ -698,7 +746,7 @@ class _Perjalanan extends StatelessWidget {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Text(
-                            langkah[i].judul,
+                            _judul(langkah[i].status),
                             style: Huruf.isi(
                               context,
                               14,
@@ -707,7 +755,10 @@ class _Perjalanan extends StatelessWidget {
                           ),
                           const SizedBox(height: 3),
                           Text(
-                            '${formatTanggal(langkah[i].waktu)} • ${langkah[i].ket}',
+                            [
+                              formatTanggal(langkah[i].waktu),
+                              if (langkah[i].ket.isNotEmpty) langkah[i].ket,
+                            ].join(' • '),
                             style: Huruf.isi(
                               context,
                               11.5,
@@ -769,23 +820,21 @@ class _KartuAlamat extends StatelessWidget {
 
 class _KartuBarang extends StatelessWidget {
   final Pesanan pesanan;
-  final List<CartItem> barang;
 
-  const _KartuBarang({required this.pesanan, required this.barang});
+  const _KartuBarang({required this.pesanan});
 
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final tiba =
-        pesanan.status == StatusPesanan.dikemas &&
-        TrackingModel.instance.tahap(pesanan) == 2;
+    final p = pesanan;
+    final selesai = p.status == StatusPesanan.selesai;
     return Kartu(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (tiba) ...[
+          if (selesai) ...[
             Text(
-              'Paket sudah tiba. Bagikan kato sanak lewat ulasan!',
+              'Pesanan sudah diterima. Bagikan kato sanak lewat ulasan!',
               style: Huruf.isi(
                 context,
                 12.5,
@@ -795,7 +844,7 @@ class _KartuBarang extends StatelessWidget {
             ),
             const SizedBox(height: 12),
           ],
-          for (final b in barang) ...[
+          for (final b in p.barang) ...[
             Row(
               children: [
                 FotoProduk(produk: b.produk, ukuran: 56),
@@ -826,12 +875,77 @@ class _KartuBarang extends StatelessWidget {
                 ),
               ],
             ),
-            if (tiba) ...[
+            if (selesai) ...[
               const SizedBox(height: 8),
-              TombolUlasan(pesanan: pesanan, item: b),
+              TombolUlasan(pesanan: p, item: b),
             ],
             const SizedBox(height: 12),
           ],
+          Divider(height: 8, color: w.garis),
+          BarisRincian('Ongkir', formatRupiah(p.ongkir)),
+          if (p.diskon > 0)
+            BarisRincian(
+              'Potongan',
+              '−${formatRupiah(p.diskon)}',
+              warnaNilai: w.hijau,
+            ),
+          BarisRincian(
+            'Total kiriman ini',
+            formatRupiah(p.total),
+            tebal: true,
+            warnaNilai: w.aksen,
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Info pengembalian dana (simulasi) untuk pesanan yang dibatalkan.
+class _KartuRefund extends StatelessWidget {
+  final Refund refund;
+
+  const _KartuRefund({required this.refund});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final selesai = DateTime.now().difference(refund.waktu).inDays >= 1;
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: w.hijauLatar,
+        borderRadius: BorderRadius.circular(18),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(Icons.currency_exchange_rounded, color: w.hijau),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  selesai
+                      ? 'Dana sudah dikembalikan'
+                      : 'Dana sedang dikembalikan',
+                  style: Huruf.isi(
+                    context,
+                    14,
+                    tebal: FontWeight.w700,
+                    warna: w.hijau,
+                  ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  '${formatRupiah(refund.jumlah)} ke ${refund.tujuan} • '
+                  '${selesai ? 'selesai' : '1–3 hari kerja'} (simulasi)',
+                  style: Huruf.isi(context, 12.5, warna: w.teks, tinggi: 1.4),
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );

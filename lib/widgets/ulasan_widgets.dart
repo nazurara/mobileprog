@@ -32,8 +32,18 @@ String _ribu(int n) => n >= 1000 ? '${_koma(n / 1000)} rb' : '$n';
 
 String _tglPendek(DateTime d) {
   const bulan = [
-    'Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun',
-    'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des',
+    'Jan',
+    'Feb',
+    'Mar',
+    'Apr',
+    'Mei',
+    'Jun',
+    'Jul',
+    'Agu',
+    'Sep',
+    'Okt',
+    'Nov',
+    'Des',
   ];
   return '${d.day} ${bulan[d.month - 1]} ${d.year}';
 }
@@ -224,10 +234,7 @@ class _UlasanProdukState extends State<UlasanProduk> {
                       const SizedBox(height: 4),
                       Text(
                         '$jumlah ulasan',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: teksRedup,
-                        ),
+                        style: TextStyle(fontSize: 12, color: teksRedup),
                       ),
                     ],
                   ),
@@ -464,10 +471,7 @@ class _KartuUlasan extends StatelessWidget {
                     ),
                     Text(
                       _tglPendek(u.waktu),
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: teksRedup,
-                      ),
+                      style: TextStyle(fontSize: 11, color: teksRedup),
                     ),
                   ],
                 ),
@@ -705,10 +709,7 @@ class _FormUlasanState extends State<_FormUlasan> {
                       ),
                       Text(
                         'Varian: ${widget.item.varian.label}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          color: teksRedup,
-                        ),
+                        style: TextStyle(fontSize: 12, color: teksRedup),
                       ),
                     ],
                   ),
@@ -750,7 +751,9 @@ class _FormUlasanState extends State<_FormUlasan> {
             const SizedBox(height: 6),
             Center(
               child: Text(
-                _nilai == 0 ? 'Ketuk bintang untuk menilai' : _label[_nilai - 1],
+                _nilai == 0
+                    ? 'Ketuk bintang untuk menilai'
+                    : _label[_nilai - 1],
                 style: TextStyle(
                   fontWeight: _nilai == 0 ? FontWeight.normal : FontWeight.w700,
                   color: _nilai == 0 ? teksRedup : tema.colorScheme.primary,

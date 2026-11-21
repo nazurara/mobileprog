@@ -176,23 +176,6 @@ class KatalogService extends ChangeNotifier {
     }
   }
 
-  /// Mengurangi stok di Firestore setelah pesanan dibuat.
-  /// [jumlah]: id produk -> banyaknya. Diam-diam dilewati kalau gagal
-  /// (mis. tamu tidak punya izin), supaya checkout tidak terganggu.
-  Future<void> kurangiStok(Map<int, int> jumlah) async {
-    if (!_dariServer) return;
-    final db = FirebaseFirestore.instance;
-    for (final e in jumlah.entries) {
-      try {
-        await db.collection('produk').doc('${e.key}').update({
-          'stok': FieldValue.increment(-e.value),
-        });
-      } catch (err) {
-        debugPrint('kurangi stok ${e.key}: $err');
-      }
-    }
-  }
-
   @override
   void dispose() {
     _subUmkm?.cancel();

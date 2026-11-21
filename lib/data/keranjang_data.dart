@@ -7,7 +7,7 @@ import '../pages/varian_produk.dart';
 import '../services/data_akun.dart';
 import '../services/serialisasi.dart';
 import '../widgets/minta_masuk.dart';
-import 'umkm_data.dart';
+export 'pesanan_data.dart';
 
 // =====================================================================
 //  DATA KERANJANG, ALAMAT, VOUCHER, KURIR, PESANAN
@@ -16,8 +16,7 @@ import 'umkm_data.dart';
 //   - Alamat        : alamat pengiriman
 //   - Voucher       : kode potongan
 //   - Kurir         : layanan kirim + ongkir per toko
-//   - Pesanan       : satu kali checkout; isinya bisa dari beberapa UMKM
-//                     (tiap UMKM = satu "kiriman" dengan ongkir sendiri)
+//   - Pesanan       : lihat pesanan_data.dart (di-export dari sini)
 // =====================================================================
 
 // ---------------------------------------------------------------------
@@ -390,137 +389,6 @@ const Map<String, int> _ongkirKota = {
 
 int ongkirToko(Umkm umkm, Kurir kurir) =>
     (_ongkirKota[umkm.kota] ?? 15000) + kurir.selisih;
-
-// ---------------------------------------------------------------------
-//  PESANAN
-// ---------------------------------------------------------------------
-
-enum StatusPesanan { menungguPembayaran, dikemas, dibatalkan }
-
-String labelStatus(StatusPesanan s) {
-  switch (s) {
-    case StatusPesanan.menungguPembayaran:
-      return 'Menunggu pembayaran';
-    case StatusPesanan.dikemas:
-      return 'Sedang dikemas';
-    case StatusPesanan.dibatalkan:
-      return 'Dibatalkan';
-  }
-}
-
-Color warnaStatus(StatusPesanan s) {
-  switch (s) {
-    case StatusPesanan.menungguPembayaran:
-      return Colors.orange.shade800;
-    case StatusPesanan.dikemas:
-      return Colors.green.shade700;
-    case StatusPesanan.dibatalkan:
-      return Colors.grey;
-  }
-}
-
-class Pesanan {
-  final String no;
-  final DateTime waktu;
-  final List<CartItem> barang;
-  final int subtotal;
-  final int ongkir;
-  final int layanan;
-  final int diskon;
-  final int total;
-  final String metodeBayar;
-  final String instruksi;
-  final String? noRekening;
-  final String kurir;
-  final Alamat alamat;
-
-  /// Ongkir tiap UMKM (kunci = umkmId).
-  final Map<String, int> ongkirPerToko;
-
-  /// Kode voucher yang dipakai (kosong kalau tidak ada).
-  final String voucher;
-  StatusPesanan status;
-
-  /// Waktu pesanan mulai dikemas (dasar perhitungan tracking).
-  DateTime? mulaiKemas;
-
-  Pesanan({
-    required this.no,
-    required this.waktu,
-    required this.barang,
-    required this.subtotal,
-    required this.ongkir,
-    required this.layanan,
-    required this.diskon,
-    required this.total,
-    required this.metodeBayar,
-    required this.instruksi,
-    required this.noRekening,
-    required this.kurir,
-    required this.alamat,
-    required this.status,
-    this.ongkirPerToko = const {},
-    this.voucher = '',
-    this.mulaiKemas,
-  });
-
-  /// Batas waktu bayar: 24 jam setelah pesanan dibuat.
-  DateTime get batasBayar => waktu.add(const Duration(hours: 24));
-  int get jumlahBarang => barang.fold(0, (s, i) => s + i.jumlah);
-
-  /// Barang per UMKM = daftar kiriman.
-  Map<String, List<CartItem>> get kiriman => kelompokPerUmkm(barang);
-
-  /// No. resi kiriman ke-i, mis. "WM-BKT-18022601".
-  String resi(String umkmId) {
-    final kota = umkmById(umkmId).kota.replaceAll(' ', '').toUpperCase();
-    final kode = kota.length >= 3 ? kota.substring(0, 3) : kota;
-    final angka = no.replaceAll(RegExp(r'[^0-9]'), '');
-    final urut = kiriman.keys.toList().indexOf(umkmId) + 1;
-    return 'WM-$kode-$angka$urut';
-  }
-}
-
-class PesananModel extends ChangeNotifier with DataAkun {
-  PesananModel._();
-  static final PesananModel instance = PesananModel._();
-
-  final List<Pesanan> _daftar = [];
-
-  List<Pesanan> get daftar => List.unmodifiable(_daftar);
-
-  /// Jumlah pesanan yang masih menunggu pembayaran (untuk badge).
-  int get perluBayar =>
-      _daftar.where((p) => p.status == StatusPesanan.menungguPembayaran).length;
-
-  void tambah(Pesanan p) {
-    if (p.status == StatusPesanan.dikemas) p.mulaiKemas ??= DateTime.now();
-    _daftar.insert(0, p);
-    notifyListeners();
-  }
-
-  void ubahStatus(Pesanan p, StatusPesanan s) {
-    p.status = s;
-    if (s == StatusPesanan.dikemas) p.mulaiKemas ??= DateTime.now();
-    notifyListeners();
-  }
-
-  /// Menyimpan perubahan data pesanan (mis. waktu mulai dikemas).
-  void perbarui() => notifyListeners();
-
-  // ----- Simpan ke Firebase (lihat DataAkun) -----
-  @override
-  String get namaDok => 'pesanan';
-  @override
-  Map<String, dynamic> keMap() => {
-    'daftar': _daftar.map(pesananKeMap).toList(),
-  };
-  @override
-  void dariMap(Map<String, dynamic> d) =>
-      _daftar.addAll(daftarMap(d['daftar']).map(pesananDariMap).nonNulls);
-  @override
-  void kosongkan() => _daftar.clear();
-}
 
 // ---------------------------------------------------------------------
 //  AKSI YANG DIPAKAI BANYAK HALAMAN

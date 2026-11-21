@@ -1,7 +1,10 @@
 import 'package:flutter/material.dart';
 
 import '../data/favorit_data.dart';
+import '../panel/admin/panel_admin_page.dart';
+import '../panel/penjual/toko_saya_page.dart';
 import '../services/auth_service.dart';
+import '../services/profil_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import 'favorit_page.dart';
@@ -28,6 +31,9 @@ class TabToko {
   static const favorit = 2;
   static const keranjang = 3;
   static const profil = 4;
+
+  /// Tab tambahan: "Toko" (penjual) atau "Admin" (admin).
+  static const panel = 5;
 }
 
 /// Tutup semua halaman di atas kerangka, lalu pindah ke tab tertentu.
@@ -66,6 +72,29 @@ const List<_Menu> _daftarMenu = [
   _Menu('Profil', Icons.person_outline, Icons.person),
 ];
 
+/// Menu sesuai peran akun: penjual dapat "Toko", admin dapat "Admin".
+List<_Menu> _menuUntukPeran() {
+  final p = ProfilService.instance;
+  if (!AuthService.instance.sudahLogin) return _daftarMenu;
+  if (p.adalahAdmin) {
+    return [
+      ..._daftarMenu,
+      const _Menu(
+        'Admin',
+        Icons.admin_panel_settings_outlined,
+        Icons.admin_panel_settings,
+      ),
+    ];
+  }
+  if (p.adalahPenjual) {
+    return [
+      ..._daftarMenu,
+      const _Menu('Toko', Icons.storefront_outlined, Icons.storefront),
+    ];
+  }
+  return _daftarMenu;
+}
+
 /// Angka kecil di ikon (favorit & keranjang).
 int _lencana(int i) => switch (i) {
   TabToko.favorit => FavoritModel.instance.jumlah,
@@ -100,11 +129,15 @@ class _TokoPageState extends State<TokoPage>
   void initState() {
     super.initState();
     tabToko.addListener(_tabBerubah);
+    ProfilService.instance.addListener(_peranBerubah);
+    AuthService.instance.addListener(_peranBerubah);
   }
 
   @override
   void dispose() {
     tabToko.removeListener(_tabBerubah);
+    ProfilService.instance.removeListener(_peranBerubah);
+    AuthService.instance.removeListener(_peranBerubah);
     _anim.dispose();
     super.dispose();
   }
@@ -113,6 +146,13 @@ class _TokoPageState extends State<TokoPage>
     if (tabToko.value == _tab) return;
     setState(() => _tab = tabToko.value);
     _anim.forward(from: 0);
+  }
+
+  /// Peran berubah (masuk/keluar, diatur admin): menu ikut berubah.
+  void _peranBerubah() {
+    if (!mounted) return;
+    if (_tab >= _menuUntukPeran().length) tabToko.value = TabToko.beranda;
+    setState(() {});
   }
 
   void _pilih(int i) => tabToko.value = i;
@@ -128,13 +168,18 @@ class _TokoPageState extends State<TokoPage>
         ).animate(kurva),
         // IndexedStack menjaga posisi scroll & isian di tiap tab.
         child: IndexedStack(
-          index: _tab,
-          children: const [
-            BerandaPage(),
-            JelajahPage(),
-            FavoritPage(sebagaiTab: true),
-            KeranjangPage(),
-            ProfilPage(sebagaiTab: true),
+          index: _tab.clamp(0, _menuUntukPeran().length - 1),
+          children: [
+            const BerandaPage(),
+            const JelajahPage(),
+            const FavoritPage(sebagaiTab: true),
+            const KeranjangPage(),
+            const ProfilPage(sebagaiTab: true),
+            // Panel (folder lib/panel/) hanya dibuat untuk penjual/admin.
+            if (_menuUntukPeran().length > TabToko.panel)
+              ProfilService.instance.adalahAdmin
+                  ? const PanelAdminPage()
+                  : const TokoSayaPage(),
           ],
         ),
       ),
@@ -148,7 +193,11 @@ class _TokoPageState extends State<TokoPage>
     if (layar == Layar.hp) {
       return Scaffold(
         body: _isi(),
-        bottomNavigationBar: _MenuBawah(terpilih: _tab, onPilih: _pilih),
+        bottomNavigationBar: _MenuBawah(
+          menu: _menuUntukPeran(),
+          terpilih: _tab.clamp(0, _menuUntukPeran().length - 1),
+          onPilih: _pilih,
+        ),
       );
     }
 
@@ -156,7 +205,8 @@ class _TokoPageState extends State<TokoPage>
       body: Row(
         children: [
           _MenuSamping(
-            terpilih: _tab,
+            menu: _menuUntukPeran(),
+            terpilih: _tab.clamp(0, _menuUntukPeran().length - 1),
             onPilih: _pilih,
             lebar: layar == Layar.desktop,
           ),
@@ -172,10 +222,15 @@ class _TokoPageState extends State<TokoPage>
 // =====================================================================
 
 class _MenuBawah extends StatelessWidget {
+  final List<_Menu> menu;
   final int terpilih;
   final ValueChanged<int> onPilih;
 
-  const _MenuBawah({required this.terpilih, required this.onPilih});
+  const _MenuBawah({
+    required this.menu,
+    required this.terpilih,
+    required this.onPilih,
+  });
 
   static const double _tinggiBar = 70;
   static const double _bulat = 62;
@@ -194,7 +249,7 @@ class _MenuBawah extends StatelessWidget {
             height: _tinggiBar,
             child: LayoutBuilder(
               builder: (context, c) {
-                final lebarButir = c.maxWidth / _daftarMenu.length;
+                final lebarButir = c.maxWidth / menu.length;
                 return Stack(
                   clipBehavior: Clip.none,
                   children: [
@@ -223,7 +278,7 @@ class _MenuBawah extends StatelessWidget {
                       top: -26,
                       child: _LingkaranAktif(
                         key: ValueKey(terpilih),
-                        ikon: _daftarMenu[terpilih].ikonAktif,
+                        ikon: menu[terpilih].ikonAktif,
                         ukuran: _bulat,
                       ),
                     ),
@@ -233,10 +288,10 @@ class _MenuBawah extends StatelessWidget {
                       listenable: _sumberLencana,
                       builder: (context, _) => Row(
                         children: [
-                          for (var i = 0; i < _daftarMenu.length; i++)
+                          for (var i = 0; i < menu.length; i++)
                             Expanded(
                               child: _ButirBawah(
-                                menu: _daftarMenu[i],
+                                menu: menu[i],
                                 aktif: i == terpilih,
                                 lencana: _lencana(i),
                                 onTap: () => onPilih(i),
@@ -350,7 +405,10 @@ class _ButirBawah extends StatelessWidget {
                 warna: warna,
                 tebal: aktif ? FontWeight.w800 : FontWeight.w500,
               ),
-              child: Text(menu.label, maxLines: 1),
+              child: FittedBox(
+                fit: BoxFit.scaleDown,
+                child: Text(menu.label, maxLines: 1),
+              ),
             ),
             const SizedBox(height: 11),
           ],
@@ -365,6 +423,7 @@ class _ButirBawah extends StatelessWidget {
 // =====================================================================
 
 class _MenuSamping extends StatelessWidget {
+  final List<_Menu> menu;
   final int terpilih;
   final ValueChanged<int> onPilih;
 
@@ -372,6 +431,7 @@ class _MenuSamping extends StatelessWidget {
   final bool lebar;
 
   const _MenuSamping({
+    required this.menu,
     required this.terpilih,
     required this.onPilih,
     required this.lebar,
@@ -416,11 +476,11 @@ class _MenuSamping extends StatelessWidget {
                 builder: (context, _) => ListView(
                   padding: EdgeInsets.symmetric(horizontal: lebar ? 16 : 10),
                   children: [
-                    for (var i = 0; i < _daftarMenu.length; i++)
+                    for (var i = 0; i < menu.length; i++)
                       Padding(
                         padding: const EdgeInsets.only(bottom: 6),
                         child: _ButirSamping(
-                          menu: _daftarMenu[i],
+                          menu: menu[i],
                           aktif: i == terpilih,
                           lebar: lebar,
                           lencana: _lencana(i),

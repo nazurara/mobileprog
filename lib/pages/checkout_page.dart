@@ -4,7 +4,6 @@ import 'package:flutter/services.dart';
 import '../data/keranjang_data.dart';
 import '../data/umkm_data.dart';
 import '../services/auth_service.dart';
-import '../services/katalog_service.dart';
 import '../services/profil_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
@@ -282,43 +281,85 @@ class _CheckoutPageState extends State<CheckoutPage> {
               'otomatis.'
         : 'Selesaikan pembayaran melalui ${m.nama}.';
 
-    final pesanan = Pesanan(
-      no: no,
-      waktu: DateTime.now(),
-      barang: _barang,
-      subtotal: _subtotal,
-      ongkir: _ongkir,
-      layanan: _biayaLayanan,
-      diskon: _diskon,
-      total: _total,
-      metodeBayar: m.nama,
-      instruksi: instruksi,
-      noRekening: nomorBayar,
-      kurir: '${_kurir.nama} • ${_kurir.estimasi}',
-      alamat: alamat,
-      ongkirPerToko: _ongkirPerToko,
-      voucher: _voucher?.kode ?? '',
-      status: m.cod ? StatusPesanan.dikemas : StatusPesanan.menungguPembayaran,
-    );
-
-    PesananModel.instance.tambah(pesanan);
-    CartModel.instance.hapusDipilih();
-
-    // Kurangi stok di Firestore (hanya untuk akun yang login).
-    if (AuthService.instance.sudahLogin) {
-      final jumlah = <int, int>{};
-      for (final b in _barang) {
-        jumlah[b.produk.id] = (jumlah[b.produk.id] ?? 0) + b.jumlah;
-      }
-      KatalogService.instance.kurangiStok(jumlah);
+    // Satu dokumen pesanan per UMKM (satu "kiriman").
+    // Diskon dibagi sebanding subtotal, biaya layanan dibagi rata.
+    final auth = AuthService.instance;
+    final status = m.cod ? StatusPesanan.dibayar : StatusPesanan.menunggu;
+    final waktu = DateTime.now();
+    final daftarToko = _kiriman.entries.toList();
+    final n = daftarToko.length;
+    var sisaDiskon = _diskon;
+    var sisaLayanan = _biayaLayanan;
+    final daftar = <Pesanan>[];
+    for (var i = 0; i < n; i++) {
+      final e = daftarToko[i];
+      final sub = e.value.fold(0, (a, b) => a + b.subtotal);
+      final terakhir = i == n - 1;
+      final diskon = terakhir
+          ? sisaDiskon
+          : (_diskon * sub / _subtotal).round();
+      final layanan = terakhir ? sisaLayanan : _biayaLayanan ~/ n;
+      sisaDiskon -= diskon;
+      sisaLayanan -= layanan;
+      final ongkir = ongkirToko(umkmById(e.key), _kurir);
+      daftar.add(
+        Pesanan(
+          id: '$no-${i + 1}',
+          no: no,
+          uid: auth.uid ?? '',
+          namaPembeli: auth.namaTampil,
+          umkmId: e.key,
+          waktu: waktu,
+          barang: e.value,
+          subtotal: sub,
+          ongkir: ongkir,
+          layanan: layanan,
+          diskon: diskon,
+          total: sub + ongkir + layanan - diskon,
+          metodeBayar: m.nama,
+          instruksi: instruksi,
+          noRekening: nomorBayar,
+          kurir: '${_kurir.nama} • ${_kurir.estimasi}',
+          alamat: alamat,
+          voucher: _voucher?.kode ?? '',
+          status: status,
+          riwayat: [
+            RiwayatStatus(StatusPesanan.menunggu, waktu, 'Pesanan dibuat'),
+            if (m.cod)
+              RiwayatStatus(
+                StatusPesanan.dibayar,
+                waktu,
+                'Bayar di tempat (COD)',
+              ),
+          ],
+        ),
+      );
     }
+
+    try {
+      await PesananService.simpanBaru(daftar);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() => _memproses = false);
+      ScaffoldMessenger.of(context)
+        ..hideCurrentSnackBar()
+        ..showSnackBar(
+          const SnackBar(
+            content: Text(
+              'Pesanan gagal dibuat. Periksa koneksi lalu coba lagi.',
+            ),
+          ),
+        );
+      return;
+    }
+    CartModel.instance.hapusDipilih();
 
     if (!mounted) return;
     Navigator.pushAndRemoveUntil(
       context,
       PageRouteBuilder(
         transitionDuration: const Duration(milliseconds: 450),
-        pageBuilder: (_, _, _) => PesananBerhasilPage(pesanan: pesanan),
+        pageBuilder: (_, _, _) => PesananBerhasilPage(pesanan: daftar),
         transitionsBuilder: (_, a, _, c) =>
             FadeTransition(opacity: a, child: c),
       ),
@@ -752,14 +793,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
 // =====================================================================
 
 class PesananBerhasilPage extends StatelessWidget {
-  final Pesanan pesanan;
+  /// Semua kiriman dari checkout ini (nomor pesanan sama).
+  final List<Pesanan> pesanan;
 
   const PesananBerhasilPage({super.key, required this.pesanan});
 
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final p = pesanan;
 
     return PopScope(
       canPop: false,
@@ -776,11 +817,19 @@ class PesananBerhasilPage extends StatelessWidget {
                 child: ListenableBuilder(
                   listenable: PesananModel.instance,
                   builder: (context, _) {
-                    final menunggu =
-                        p.status == StatusPesanan.menungguPembayaran;
+                    // Pakai versi terbaru dari Firestore kalau sudah ada.
+                    final daftar = [
+                      for (final p in pesanan)
+                        PesananModel.instance.terbaru(p.id) ?? p,
+                    ];
+                    final p = daftar.first;
+                    final total = daftar.fold(0, (s, x) => s + x.total);
+                    final menunggu = daftar.any(
+                      (x) => x.status == StatusPesanan.menunggu,
+                    );
+
                     return Column(
                       children: [
-                        // Lingkaran centang yang "meletup".
                         TweenAnimationBuilder<double>(
                           tween: Tween(begin: 0, end: 1),
                           duration: const Duration(milliseconds: 700),
@@ -809,10 +858,9 @@ class PesananBerhasilPage extends StatelessWidget {
                         const SizedBox(height: 6),
                         Text(
                           menunggu
-                              ? 'Selesaikan pembayaran supaya UMKM bisa segera '
-                                    'mengemas oleh-olehmu.'
-                              : 'Pesananmu sedang dikemas oleh '
-                                    '${p.kiriman.length} UMKM pilihan.',
+                              ? 'Selesaikan pembayaran supaya UMKM bisa segera mengemas oleh-olehmu.'
+                              : 'Pesananmu diteruskan ke ${daftar.length} UMKM. Mereka akan '
+                                    'mengonfirmasi dan mengemasnya.',
                           textAlign: TextAlign.center,
                           style: Huruf.isi(
                             context,
@@ -823,27 +871,24 @@ class PesananBerhasilPage extends StatelessWidget {
                         ),
                         const SizedBox(height: 22),
                         if (menunggu) ...[
-                          _KartuBayar(pesanan: p),
+                          _KartuBayar(pesanan: p, total: total),
                           const SizedBox(height: 14),
                         ],
                         Kartu(
                           child: Column(
                             children: [
                               BarisRincian('No. pesanan', p.no),
-                              BarisRincian(
-                                'Status',
-                                labelStatus(p.status),
-                                warnaNilai: warnaStatus(p.status),
-                              ),
+                              for (final x in daftar)
+                                BarisRincian(
+                                  umkmById(x.umkmId).nama,
+                                  labelStatus(x.status),
+                                  warnaNilai: warnaStatus(x.status),
+                                ),
                               BarisRincian('Pembayaran', p.metodeBayar),
-                              BarisRincian(
-                                'Pengiriman',
-                                '${p.kiriman.length} kiriman • ${p.kurir}',
-                              ),
                               Divider(height: 20, color: w.garis),
                               BarisRincian(
                                 'Total',
-                                formatRupiah(p.total),
+                                formatRupiah(total),
                                 tebal: true,
                                 warnaNilai: w.aksen,
                               ),
@@ -854,11 +899,17 @@ class PesananBerhasilPage extends StatelessWidget {
                         if (menunggu)
                           TombolUtama(
                             teks: 'Saya sudah bayar (simulasi)',
-                            onPressed: () {
-                              PesananModel.instance.ubahStatus(
-                                p,
-                                StatusPesanan.dikemas,
-                              );
+                            onPressed: () async {
+                              for (final x in daftar) {
+                                if (x.status == StatusPesanan.menunggu) {
+                                  await PesananService.ubahStatus(
+                                    x,
+                                    StatusPesanan.dibayar,
+                                    ket: 'Pembayaran diterima',
+                                  );
+                                }
+                              }
+                              if (!context.mounted) return;
                               ScaffoldMessenger.of(context)
                                 ..hideCurrentSnackBar()
                                 ..showSnackBar(
@@ -902,7 +953,8 @@ class PesananBerhasilPage extends StatelessWidget {
 
 class _KartuBayar extends StatelessWidget {
   final Pesanan pesanan;
-  const _KartuBayar({required this.pesanan});
+  final int total;
+  const _KartuBayar({required this.pesanan, required this.total});
 
   @override
   Widget build(BuildContext context) {
@@ -958,7 +1010,7 @@ class _KartuBayar extends StatelessWidget {
           ],
           const SizedBox(height: 6),
           Text(
-            'Jumlah: ${formatRupiah(p.total)}',
+            'Jumlah: ${formatRupiah(total)}',
             style: Huruf.isi(
               context,
               14,

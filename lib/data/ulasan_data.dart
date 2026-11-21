@@ -442,16 +442,8 @@ const Map<String, List<_Contoh>> _contohPerKategori = {
       3,
       'Warnanya agak berbeda dari foto, tapi kualitas tenunnya baik.',
     ),
-    _Contoh(
-      'Fajar N.',
-      2,
-      'Kemasannya kurang tebal untuk barang semahal ini.',
-    ),
-    _Contoh(
-      'Lisa H.',
-      2,
-      'Pengiriman terlambat beberapa hari tanpa kabar.',
-    ),
+    _Contoh('Fajar N.', 2, 'Kemasannya kurang tebal untuk barang semahal ini.'),
+    _Contoh('Lisa H.', 2, 'Pengiriman terlambat beberapa hari tanpa kabar.'),
     _Contoh(
       'Irfan G.',
       1,
@@ -543,18 +535,12 @@ Ulasan? _dariMap(Map<String, dynamic> m) {
 class UlasanModel extends ChangeNotifier {
   UlasanModel._() {
     // Ulasan semua pembeli, diperbarui otomatis saat ada yang baru.
-    FirebaseFirestore.instance
-        .collection('ulasan')
-        .snapshots()
-        .listen(
-          (s) {
-            _jauh
-              ..clear()
-              ..addAll(s.docs.map((d) => _dariMap(d.data())).nonNulls);
-            notifyListeners();
-          },
-          onError: (e) => debugPrint('ulasan: $e'),
-        );
+    FirebaseFirestore.instance.collection('ulasan').snapshots().listen((s) {
+      _jauh
+        ..clear()
+        ..addAll(s.docs.map((d) => _dariMap(d.data())).nonNulls);
+      notifyListeners();
+    }, onError: (e) => debugPrint('ulasan: $e'));
   }
   static final UlasanModel instance = UlasanModel._();
 
@@ -667,6 +653,8 @@ class UlasanModel extends ChangeNotifier {
           'waktu': u.waktu.millisecondsSinceEpoch,
           'varian': u.varian,
           'noPesanan': no,
+          // Untuk balasan penjual (Fase C).
+          'umkmId': produkById(u.produkId)?.umkmId ?? '',
         })
         .catchError((e) => debugPrint('ulasan: $e'));
   }

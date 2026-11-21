@@ -29,7 +29,8 @@ List<Varian> daftarVarian(Product p) {
 /// "Pilih warna" untuk produk yang variannya warna, selain itu "Pilih ukuran".
 String judulVarian(Product p) {
   const warna = {'marun', 'hitam', 'merah', 'natural', 'putih', 'emas'};
-  final semuaWarna = p.varian.isNotEmpty &&
+  final semuaWarna =
+      p.varian.isNotEmpty &&
       p.varian.every((v) => warna.contains(v.label.toLowerCase()));
   return semuaWarna ? 'Pilih warna' : 'Pilih ukuran';
 }
