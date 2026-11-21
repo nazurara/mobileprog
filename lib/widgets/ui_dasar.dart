@@ -391,3 +391,19 @@ class MunculPelan extends StatelessWidget {
     );
   }
 }
+
+/// Membuat widget `const` di bawahnya ikut digambar ulang saat data
+/// berubah. Widget const tidak otomatis ikut berubah walau induknya
+/// digambar ulang; panggil `Penyegar.ikuti(context)` di awal build()
+/// widget tersebut supaya ikut diperbarui.
+class Penyegar extends InheritedWidget {
+  final int versi;
+
+  const Penyegar({super.key, required this.versi, required super.child});
+
+  static void ikuti(BuildContext context) =>
+      context.dependOnInheritedWidgetOfExactType<Penyegar>();
+
+  @override
+  bool updateShouldNotify(Penyegar old) => old.versi != versi;
+}

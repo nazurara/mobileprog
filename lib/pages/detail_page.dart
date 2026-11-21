@@ -16,7 +16,7 @@ import '../widgets/tombol_favorit.dart';
 import '../widgets/ui_dasar.dart';
 import '../widgets/ulasan_widgets.dart' show UlasanProduk, jumlahTerjual;
 import 'app_shell.dart' show bukaJelajah;
-import 'pesan_page.dart';
+import 'pesan_page.dart' show bukaChat;
 import 'varian_produk.dart' show daftarVarian, judulVarian;
 
 // =====================================================================
@@ -67,12 +67,7 @@ class _DetailPageState extends State<DetailPage> {
     if (mounted) setState(() => _baruDitambah = false);
   }
 
-  void _chat() => Navigator.push(
-    context,
-    MaterialPageRoute(
-      builder: (_) => ChatPage(umkm: _p.umkm, produk: _p),
-    ),
-  );
+  void _chat() => bukaChat(context, _p.umkm, produk: _p);
 
   @override
   Widget build(BuildContext context) {

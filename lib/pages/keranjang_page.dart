@@ -3,8 +3,10 @@ import 'package:flutter/material.dart';
 import '../data/keranjang_data.dart';
 import '../data/umkm_data.dart';
 import '../models/umkm.dart';
+import '../services/auth_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
+import '../widgets/minta_masuk.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import 'app_shell.dart' show TabToko, bukaTab;
@@ -30,8 +32,21 @@ class KeranjangPage extends StatelessWidget {
     final cart = CartModel.instance;
 
     return ListenableBuilder(
-      listenable: cart,
+      listenable: Listenable.merge([cart, AuthService.instance]),
       builder: (context, _) {
+        if (!AuthService.instance.sudahLogin) {
+          return const Scaffold(
+            body: SafeArea(
+              child: AjakanMasuk(
+                ikon: Icons.shopping_cart_outlined,
+                judul: 'Masuk untuk mulai belanja',
+                teks:
+                    'Keranjang tersimpan di akunmu, jadi bisa dilanjutkan '
+                    'dari HP maupun laptop.',
+              ),
+            ),
+          );
+        }
         final kelompok = cart.perUmkm;
         return Scaffold(
           body: SafeArea(

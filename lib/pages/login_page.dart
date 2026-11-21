@@ -45,15 +45,28 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  /// Kembali ke halaman paling bawah (gerbang), yang kini menampilkan toko.
+  /// Setelah berhasil masuk:
+  ///  - dibuka dari jendela "Masuk dulu" -> kembali ke halaman tadi (mis.
+  ///    detail produk) supaya belanjanya langsung berlanjut;
+  ///  - halaman awal aplikasi -> Gerbang otomatis menampilkan Beranda.
   void _keToko() {
-    tabToko.value = 0;
-    Navigator.of(context).popUntil((r) => r.isFirst);
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      tabToko.value = 0;
+    }
   }
 
+  /// "Lihat-lihat dulu": di awal aplikasi -> masuk sebagai tamu;
+  /// kalau halaman ini dibuka dari jendela "Masuk dulu" -> tutup saja.
   void _lanjutTamu() {
-    AuthService.instance.lanjutSebagaiTamu();
-    _keToko();
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.pop();
+    } else {
+      AuthService.instance.lanjutSebagaiTamu();
+    }
   }
 
   void _gantiMode() {
@@ -136,6 +149,8 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     final lebar = MediaQuery.sizeOf(context).width >= 860;
 
+    // Tanpa tombol tutup: untuk kembali melihat-lihat, pakai tombol
+    // "Lihat-lihat dulu" di bawah form.
     return Scaffold(body: lebar ? _tataLebar() : _tataHp());
   }
 
@@ -505,7 +520,7 @@ class _LoginPageState extends State<LoginPage> {
               ),
               const SizedBox(height: 14),
               TombolUtama(
-                teks: 'Lihat-lihat dulu sebagai tamu',
+                teks: 'Lihat-lihat dulu',
                 ikon: Icons.storefront_outlined,
                 sekunder: true,
                 tinggi: 50,

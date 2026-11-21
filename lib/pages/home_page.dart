@@ -13,6 +13,7 @@ import '../services/katalog_service.dart';
 import '../widgets/gambar.dart';
 import '../widgets/kartu_produk.dart';
 import '../widgets/tekan.dart';
+import '../widgets/ui_dasar.dart' show Penyegar;
 import 'akun_pages.dart';
 import 'app_shell.dart';
 import 'jelajah_page.dart' show UrutJelajah;
@@ -24,6 +25,9 @@ import 'keranjang_page.dart' show PesananModel;
 //  6 kategori ("Dari ranah, untuk sanak"), "Paling dirindukan",
 //  dan kenalan dengan 6 UMKM pilihan.
 // =====================================================================
+
+/// Bertambah setiap katalog berubah (lihat Penyegar).
+int _versi = 0;
 
 class BerandaPage extends StatelessWidget {
   const BerandaPage({super.key});
@@ -45,17 +49,20 @@ class BerandaPage extends StatelessWidget {
         // Tampilan ikut berubah saat katalog di Firestore berubah.
         child: ListenableBuilder(
           listenable: KatalogService.instance,
-          builder: (context, _) => ListView(
-            padding: const EdgeInsets.only(bottom: 28),
-            children: [
-              bagian(const _Kepala(), atas: 12),
-              bagian(const _KolomCariPalsu(), atas: 18),
-              bagian(const _Banner(), atas: 20),
-              bagian(const _BagianKategori()),
-              bagian(const _BagianDirindukan()),
-              bagian(const _BagianUmkm()),
-              bagian(const _CatatanKaki(), atas: 26),
-            ],
+          builder: (context, _) => Penyegar(
+            versi: ++_versi,
+            child: ListView(
+              padding: const EdgeInsets.only(bottom: 28),
+              children: [
+                bagian(const _Kepala(), atas: 12),
+                bagian(const _KolomCariPalsu(), atas: 18),
+                bagian(const _Banner(), atas: 20),
+                bagian(const _BagianKategori()),
+                bagian(const _BagianDirindukan()),
+                bagian(const _BagianUmkm()),
+                bagian(const _CatatanKaki(), atas: 26),
+              ],
+            ),
           ),
         ),
       ),
@@ -697,6 +704,7 @@ class _BagianKategori extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -796,6 +804,7 @@ class _BagianDirindukan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final daftar = produkUnggulan;
 
     return Column(
@@ -854,6 +863,7 @@ class _BagianUmkm extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [

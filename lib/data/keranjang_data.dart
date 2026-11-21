@@ -6,6 +6,7 @@ import '../pages/app_shell.dart' show TabToko, bukaTab, tabToko;
 import '../pages/varian_produk.dart';
 import '../services/data_akun.dart';
 import '../services/serialisasi.dart';
+import '../widgets/minta_masuk.dart';
 import 'umkm_data.dart';
 
 // =====================================================================
@@ -106,8 +107,13 @@ class CartModel extends ChangeNotifier with DataAkun {
   @override
   Map<String, dynamic> keMap() => {'item': _items.map(itemKeMap).toList()};
   @override
-  void dariMap(Map<String, dynamic> d) =>
-      _items.addAll(daftarMap(d['item']).map(itemDariMap).nonNulls);
+  void dariMap(Map<String, dynamic> d) {
+    // Lewati barang yang sudah ada (mis. baru ditambah saat data dimuat).
+    for (final i in daftarMap(d['item']).map(itemDariMap).nonNulls) {
+      if (_cari(i.kunci) == -1) _items.add(i);
+    }
+  }
+
   @override
   void kosongkan() => _items.clear();
 
@@ -528,6 +534,10 @@ Future<void> tambahKeKeranjang(
   Varian? varian,
   int jumlah = 1,
 }) async {
+  // Tamu: minta masuk dulu sebelum belanja.
+  if (!await pastikanMasuk(context, alasan: 'menambah ke keranjang')) return;
+  if (!context.mounted) return;
+
   final messenger = ScaffoldMessenger.of(context);
   final navigator = Navigator.of(context);
   final cart = CartModel.instance;

@@ -11,9 +11,10 @@ import '../theme/responsive.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import 'akun_pages.dart';
+import 'app_shell.dart' show TabToko, bukaTab;
 import 'lacak_pesanan_page.dart' show TrackingModel;
 import 'login_page.dart';
-import 'pesan_page.dart';
+import 'pesan_page.dart' show bukaPesan;
 import 'riwayat_pesanan_page.dart';
 
 // =====================================================================
@@ -22,6 +23,9 @@ import 'riwayat_pesanan_page.dart';
 //  Terang/Gelap, Pesan sanak, alamat, voucher, keamanan, bantuan, keluar.
 //  Tamu: ajakan masuk/daftar.
 // =====================================================================
+
+/// Bertambah setiap data profil berubah (lihat Penyegar).
+int _versi = 0;
 
 class ProfilPage extends StatelessWidget {
   /// true = dipakai sebagai tab di menu (tanpa tombol kembali).
@@ -73,28 +77,31 @@ class ProfilPage extends StatelessWidget {
             ],
           );
 
-          return ListView(
-            padding: EdgeInsets.zero,
-            children: [
-              const _Kepala(),
-              Transform.translate(
-                offset: const Offset(0, -46),
-                child: Padding(
-                  padding: EdgeInsets.symmetric(horizontal: tepi),
-                  child: BatasLebar(
-                    maks: lebar ? 1000 : 600,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        const _Statistik(),
-                        const SizedBox(height: 22),
-                        isi,
-                      ],
+          return Penyegar(
+            versi: ++_versi,
+            child: ListView(
+              padding: EdgeInsets.zero,
+              children: [
+                const _Kepala(),
+                Transform.translate(
+                  offset: const Offset(0, -46),
+                  child: Padding(
+                    padding: EdgeInsets.symmetric(horizontal: tepi),
+                    child: BatasLebar(
+                      maks: lebar ? 1000 : 600,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          const _Statistik(),
+                          const SizedBox(height: 22),
+                          isi,
+                        ],
+                      ),
                     ),
                   ),
                 ),
-              ),
-            ],
+              ],
+            ),
           );
         },
       ),
@@ -111,6 +118,7 @@ class _Kepala extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final auth = AuthService.instance;
     final profil = ProfilService.instance;
     final atas = MediaQuery.paddingOf(context).top;
@@ -253,6 +261,7 @@ class _Statistik extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final w = context.wm;
 
     Widget kolom(int angka, String label) => Expanded(
@@ -312,6 +321,7 @@ class _PesananAmbo extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final w = context.wm;
     final daftar = PesananModel.instance.daftar;
     final t = TrackingModel.instance;
@@ -411,6 +421,7 @@ class _PilihTema extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final w = context.wm;
     final gelap = TemaModel.instance.gelap;
 
@@ -489,15 +500,13 @@ class _PintasanPesan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final w = context.wm;
     final belum = ChatModel.instance.totalBelumDibaca;
     return Kartu(
       warna: w.lembut,
       padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 16),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const PesanPage()),
-      ),
+      onTap: () => bukaPesan(context),
       child: Row(
         children: [
           Text(
@@ -549,18 +558,12 @@ class _DaftarMenu extends StatelessWidget {
   const _DaftarMenu();
 
   Future<void> _keluar(BuildContext context) async {
-    final login = AuthService.instance.sudahLogin;
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: Text(
-          login ? 'Keluar dari akun?' : 'Keluar dari mode tamu?',
-          style: Huruf.judul(ctx, 20),
-        ),
-        content: Text(
-          login
-              ? 'Keranjang, favorit, dan pesananmu tetap tersimpan di akun.'
-              : 'Keranjang dan favorit tamu akan hilang.',
+        title: Text('Keluar dari akun?', style: Huruf.judul(ctx, 20)),
+        content: const Text(
+          'Keranjang, favorit, dan pesananmu tetap tersimpan di akun.',
         ),
         actions: [
           TextButton(
@@ -576,7 +579,8 @@ class _DaftarMenu extends StatelessWidget {
     );
     if (ya != true) return;
     await AuthService.instance.keluar();
-    if (context.mounted) Navigator.popUntil(context, (r) => r.isFirst);
+    // Gerbang otomatis kembali ke Halaman Masuk.
+    if (context.mounted) bukaTab(context, TabToko.beranda);
   }
 
   void _voucher(BuildContext context) {
@@ -724,6 +728,7 @@ class _DaftarMenu extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
     final login = AuthService.instance.sudahLogin;
     final profil = ProfilService.instance;
 
@@ -758,11 +763,21 @@ class _DaftarMenu extends StatelessWidget {
         judul: 'Bantuan sanak',
         onTap: () => _bantuan(context),
       ),
-      _Menu(
-        ikon: Icons.logout_rounded,
-        judul: login ? 'Keluar' : 'Keluar dari mode tamu',
-        onTap: () => _keluar(context),
-      ),
+      if (login)
+        _Menu(
+          ikon: Icons.logout_rounded,
+          judul: 'Keluar',
+          onTap: () => _keluar(context),
+        )
+      else
+        _Menu(
+          ikon: Icons.login_rounded,
+          judul: 'Masuk atau daftar',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const LoginPage()),
+          ),
+        ),
     ];
 
     return Column(

@@ -6,10 +6,12 @@ import '../data/keranjang_data.dart';
 import '../data/ulasan_data.dart';
 import '../data/umkm_data.dart';
 import '../models/product.dart';
+import '../services/auth_service.dart';
 import '../services/katalog_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import '../widgets/kartu_produk.dart' show angkaKoma, bukaDetail;
+import '../widgets/minta_masuk.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import 'app_shell.dart' show TabToko, bukaTab;
@@ -71,8 +73,18 @@ class _FavoritPageState extends State<FavoritPage> {
             FavoritModel.instance,
             KatalogService.instance,
             UlasanModel.instance,
+            AuthService.instance,
           ]),
           builder: (context, _) {
+            if (!AuthService.instance.sudahLogin) {
+              return const AjakanMasuk(
+                ikon: Icons.favorite_border,
+                judul: 'Simpan oleh-oleh incaranmu',
+                teks:
+                    'Masuk dulu supaya produk favoritmu tersimpan dan tidak '
+                    'hilang.',
+              );
+            }
             final daftar = _daftar();
             return ListView(
               padding: EdgeInsets.fromLTRB(tepi, 8, tepi, 28),

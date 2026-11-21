@@ -20,9 +20,8 @@ import 'theme/app_theme.dart';
 //  Platform oleh-oleh dari 6 UMKM pilihan Sumatera Barat.
 //
 //  Alur:
-//    Belum masuk  -> Halaman Masuk (bisa daftar / lanjut sebagai tamu)
-//    Sudah masuk  -> Kerangka toko (Beranda, Jelajah, Favorit,
-//                    Keranjang, Profil)
+//    Aplikasi dibuka -> Halaman Masuk (Masuk / Daftar / Lihat-lihat dulu)
+//    Tamu mau belanja -> jendela "Masuk dulu, sanak" -> Masuk / Daftar
 //  Tema terang/gelap: lib/theme/app_theme.dart
 //  Ukuran layar   : lib/theme/responsive.dart
 // =====================================================================
@@ -68,9 +67,11 @@ class WarungMinangApp extends StatelessWidget {
   }
 }
 
-/// Halaman paling bawah: memilih Masuk atau Toko sesuai status akun.
-/// Saat status berubah (masuk, keluar, pilih tamu) tampilannya berganti
-/// dengan animasi pudar.
+/// Halaman paling bawah:
+///  - belum masuk & belum pilih tamu -> Halaman Masuk
+///  - sudah masuk / "Lihat-lihat dulu" -> Toko
+/// Tamu yang mau belanja diminta masuk lewat jendela "Masuk dulu, sanak"
+/// (lihat widgets/minta_masuk.dart).
 class Gerbang extends StatelessWidget {
   const Gerbang({super.key});
 

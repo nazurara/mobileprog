@@ -64,10 +64,18 @@ mixin DataAkun on ChangeNotifier {
   bool _memuat = false;
   int _versi = 0;
 
+  /// Ada perubahan dari pengguna saat data masih dimuat
+  /// (mis. langsung menambah ke keranjang setelah masuk).
+  bool _tertunda = false;
+
   @override
   void notifyListeners() {
     super.notifyListeners();
-    if (!_memuat) AkunDb.simpan(namaDok, keMap());
+    if (_memuat) {
+      _tertunda = true;
+    } else {
+      AkunDb.simpan(namaDok, keMap());
+    }
   }
 
   /// Dipanggil saat akun berganti (uid null = keluar/tamu).
@@ -76,15 +84,23 @@ mixin DataAkun on ChangeNotifier {
     _memuat = true;
     kosongkan();
     notifyListeners();
+    _tertunda = false;
     if (uid != null) {
       // Tunggu katalog Firestore dulu, supaya produk baru buatan penjual
       // di keranjang/pesanan tersimpan bisa dikenali.
       await KatalogService.instance.siap;
       final d = await AkunDb.baca(namaDok);
+      final adaUbahan = _tertunda;
       if (v == _versi && d != null) {
         dariMap(d);
         notifyListeners();
       }
+      if (v == _versi) {
+        _memuat = false;
+        // Simpan perubahan yang terjadi selagi memuat supaya tidak hilang.
+        if (adaUbahan) notifyListeners();
+      }
+      return;
     }
     if (v == _versi) _memuat = false;
   }

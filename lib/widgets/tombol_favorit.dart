@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../data/favorit_data.dart';
 import '../theme/app_theme.dart';
+import 'minta_masuk.dart';
 
 /// Tombol hati bulat putih di atas foto produk.
 /// Saat ditekan: hati "meletup" (membesar lalu kembali) dan berganti warna.
@@ -34,9 +35,10 @@ class _TombolFavoritState extends State<TombolFavorit>
     super.dispose();
   }
 
-  void _tekan() {
+  Future<void> _tekan() async {
+    if (!await pastikanMasuk(context, alasan: 'menyimpan favorit')) return;
     FavoritModel.instance.toggle(widget.produkId);
-    _c.forward(from: 0);
+    if (mounted) _c.forward(from: 0);
   }
 
   @override

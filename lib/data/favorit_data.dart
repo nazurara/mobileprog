@@ -41,9 +41,11 @@ class FavoritModel extends ChangeNotifier with DataAkun {
   Map<String, dynamic> keMap() => {'ids': _ids};
 
   @override
-  void dariMap(Map<String, dynamic> d) => _ids.addAll(
-    ((d['ids'] as List?) ?? []).whereType<num>().map((e) => e.toInt()),
-  );
+  void dariMap(Map<String, dynamic> d) {
+    for (final id in ((d['ids'] as List?) ?? []).whereType<num>()) {
+      if (!_ids.contains(id.toInt())) _ids.add(id.toInt());
+    }
+  }
 
   @override
   void kosongkan() => _ids.clear();

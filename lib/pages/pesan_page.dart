@@ -9,6 +9,7 @@ import '../services/katalog_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import '../widgets/gambar.dart';
+import '../widgets/minta_masuk.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 
@@ -53,6 +54,32 @@ String labelWaktu(DateTime t, {bool pisah = true}) {
       ? namaHari[t.weekday - 1]
       : '${t.day} ${bulan[t.month - 1]}';
   return pisah ? '$h · ${formatJam(t)}' : h;
+}
+
+/// Buka chat dengan penjual (tamu diminta masuk dulu).
+Future<void> bukaChat(
+  BuildContext context,
+  Umkm umkm, {
+  Product? produk,
+}) async {
+  if (!await pastikanMasuk(context, alasan: 'chat dengan penjual')) return;
+  if (!context.mounted) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute(
+      builder: (_) => ChatPage(umkm: umkm, produk: produk),
+    ),
+  );
+}
+
+/// Buka daftar Pesan sanak (tamu diminta masuk dulu).
+Future<void> bukaPesan(BuildContext context) async {
+  if (!await pastikanMasuk(context, alasan: 'melihat pesan')) return;
+  if (!context.mounted) return;
+  await Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => const PesanPage()),
+  );
 }
 
 class PesanPage extends StatefulWidget {
@@ -244,10 +271,7 @@ class _BarisChat extends StatelessWidget {
 
     return Kartu(
       padding: const EdgeInsets.all(12),
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => ChatPage(umkm: umkm)),
-      ),
+      onTap: () => bukaChat(context, umkm),
       child: Row(
         children: [
           ClipRRect(
