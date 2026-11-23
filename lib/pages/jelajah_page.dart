@@ -1,3 +1,6 @@
+import '../widgets/gambar.dart';
+import 'umkm_page.dart';
+
 import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart';
@@ -525,61 +528,71 @@ class _KartuUmkm extends StatelessWidget {
           child: child,
         ),
       ),
-      child: Container(
-        padding: const EdgeInsets.all(14),
-        decoration: BoxDecoration(
-          color: w.kartu,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: w.garis),
-        ),
-        child: Row(
-          children: [
-            Container(
-              width: 52,
-              height: 52,
-              decoration: BoxDecoration(
-                color: w.lembut,
+      child: Tekan(
+        onTap: () => bukaProfilUmkm(context, umkm),
+        skalaTekan: 0.985,
+        child: Container(
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: w.kartu,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: w.garis),
+          ),
+          child: Row(
+            children: [
+              ClipRRect(
                 borderRadius: BorderRadius.circular(16),
-              ),
-              child: Icon(Icons.storefront_outlined, color: w.aksen),
-            ),
-            const SizedBox(width: 14),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Text(
-                    umkm.nama,
-                    style: Huruf.isi(context, 15, tebal: FontWeight.w700),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(
-                    umkm.keterangan,
-                    style: Huruf.isi(context, 12, warna: w.teksLembut),
-                  ),
-                  if (umkm.deskripsi.isNotEmpty) ...[
-                    const SizedBox(height: 6),
-                    Text(
-                      umkm.deskripsi,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: Huruf.isi(
-                        context,
-                        12.5,
-                        warna: w.teksLembut,
-                        tinggi: 1.4,
-                      ),
+                child: SizedBox(
+                  width: 52,
+                  height: 52,
+                  child: Gambar(
+                    umkm.foto,
+                    cadangan: Container(
+                      color: w.lembut,
+                      child: Icon(Icons.storefront_outlined, color: w.aksen),
                     ),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      umkm.nama,
+                      style: Huruf.isi(context, 15, tebal: FontWeight.w700),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      umkm.keterangan,
+                      style: Huruf.isi(context, 12, warna: w.teksLembut),
+                    ),
+                    if (umkm.deskripsi.isNotEmpty) ...[
+                      const SizedBox(height: 6),
+                      Text(
+                        umkm.deskripsi,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: Huruf.isi(
+                          context,
+                          12.5,
+                          warna: w.teksLembut,
+                          tinggi: 1.4,
+                        ),
+                      ),
+                    ],
                   ],
-                ],
+                ),
               ),
-            ),
-            if (umkm.terverifikasi)
-              Padding(
-                padding: const EdgeInsets.only(left: 8),
-                child: Icon(Icons.verified_outlined, color: w.hijau),
-              ),
-          ],
+              if (umkm.terverifikasi)
+                Padding(
+                  padding: const EdgeInsets.only(left: 8),
+                  child: Icon(Icons.verified_outlined, color: w.hijau),
+                ),
+              Icon(Icons.chevron_right_rounded, color: w.teksLembut),
+            ],
+          ),
         ),
       ),
     );

@@ -4,7 +4,9 @@ import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/foundation.dart';
 
 import '../data/chat_data.dart';
+import '../data/notifikasi_data.dart';
 import '../data/pesanan_data.dart';
+import '../data/umkm_data.dart' show umkmById;
 
 // =====================================================================
 //  DATA UNTUK PANEL PENJUAL & ADMIN
@@ -154,8 +156,9 @@ class PercakapanToko extends ChangeNotifier {
         .then((d) {
           ada = d.exists;
           notifyListeners();
-          if (d.exists)
+          if (d.exists) {
             _dok.update({'belumDibacaPenjual': 0}).catchError((Object _) {});
+          }
         })
         .catchError((Object _) {
           ada = false;
@@ -177,6 +180,8 @@ class PercakapanToko extends ChangeNotifier {
     final t = teks.trim();
     if (t.isEmpty) return;
     final p = PesanChat(dari: 'penjual', teks: t, waktu: DateTime.now());
+    // Kabari pembeli sekali per rangkaian balasan (bukan tiap pesan).
+    final balasanPertama = _pesan.isEmpty || _pesan.last.dari != 'penjual';
     await _dok.update({
       'pesanTerakhir': t,
       'waktu': p.waktu.millisecondsSinceEpoch,
@@ -185,6 +190,18 @@ class PercakapanToko extends ChangeNotifier {
       'adaBalasan': true,
     });
     await _dok.collection('pesan').add(p.toMap());
+    if (balasanPertama) {
+      await NotifikasiService.kirim(
+        chat.uid,
+        Notifikasi(
+          jenis: JenisNotifikasi.chat,
+          judul: 'Balasan dari ${umkmById(chat.umkmId).nama}',
+          isi: t.length > 90 ? '${t.substring(0, 90)}…' : t,
+          waktu: p.waktu,
+          umkmId: chat.umkmId,
+        ),
+      );
+    }
   }
 
   @override

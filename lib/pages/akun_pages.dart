@@ -1,12 +1,13 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-
-import '../theme/app_theme.dart';
-
 import 'package:flutter/services.dart';
 
 import '../services/auth_service.dart';
 import '../services/profil_service.dart';
+import '../theme/app_theme.dart';
+import '../theme/responsive.dart';
+import '../widgets/tekan.dart';
+import '../widgets/ui_dasar.dart';
 import 'keranjang_page.dart' show Alamat, AlamatFormPage;
 
 // =====================================================================
@@ -17,83 +18,71 @@ import 'keranjang_page.dart' show Alamat, AlamatFormPage;
 //  Data disimpan di Firebase, jadi tetap ada saat aplikasi ditutup.
 // =====================================================================
 
-const Color _marun = Color(0xFF8B1E2D);
-const Color _marunTua = Color(0xFF5E1520);
-const Color _emas = Color(0xFFB8860B);
-const Color _emasMuda = Color(0xFFF3E2B3);
-Color get _krem => latarHalaman;
-
 // ---------------------------------------------------------------------
 //  KOMPONEN BERSAMA
 // ---------------------------------------------------------------------
 
-OutlineInputBorder _garis(Color warna, [double tebal = 1]) {
-  return OutlineInputBorder(
-    borderRadius: BorderRadius.circular(14),
-    borderSide: BorderSide(color: warna, width: tebal),
-  );
-}
-
 InputDecoration _hiasan(
+  BuildContext context,
   String hint,
   IconData ikon, {
   Widget? akhir,
   bool terkunci = false,
 }) {
+  final w = context.wm;
   return InputDecoration(
     hintText: hint,
-    hintStyle: TextStyle(color: teksRedup, fontSize: 14),
-    prefixIcon: Icon(ikon, size: 20, color: teksRedup),
+    prefixIcon: Icon(ikon, size: 20, color: w.teksLembut),
     suffixIcon: akhir,
-    filled: true,
-    fillColor: terkunci ? latarLembut : latarKartu,
-    contentPadding: const EdgeInsets.symmetric(vertical: 17, horizontal: 14),
-    border: _garis(garisTipis),
-    enabledBorder: _garis(garisTipis),
-    disabledBorder: _garis(garisTipis),
-    focusedBorder: _garis(_marun, 1.6),
-    errorBorder: _garis(Colors.red.shade400),
-    focusedErrorBorder: _garis(Colors.red.shade400, 1.6),
+    fillColor: terkunci ? w.lembut : w.kartu,
   );
 }
 
-Widget _label(String teks) {
-  return Padding(
-    padding: const EdgeInsets.only(bottom: 6),
-    child: Text(
-      teks,
-      style: const TextStyle(
-        fontSize: 13,
-        fontWeight: FontWeight.w700,
-        color: _marunTua,
-      ),
-    ),
+class _Label extends StatelessWidget {
+  final String teks;
+
+  const _Label(this.teks);
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 7),
+    child: Text(teks, style: Huruf.isi(context, 13, tebal: FontWeight.w700)),
   );
 }
 
-Widget _kotakGalat(String teks) {
-  return Container(
-    margin: const EdgeInsets.only(top: 14),
-    padding: const EdgeInsets.all(12),
-    decoration: BoxDecoration(
-      color: Colors.red.shade50,
-      borderRadius: BorderRadius.circular(12),
-      border: Border.all(color: Colors.red.shade100),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(Icons.error_outline, size: 18, color: Colors.red.shade700),
-        const SizedBox(width: 8),
-        Expanded(
-          child: Text(
-            teks,
-            style: TextStyle(color: Colors.red.shade800, fontSize: 13),
-          ),
+class _KotakGalat extends StatelessWidget {
+  final String teks;
+
+  const _KotakGalat(this.teks);
+
+  @override
+  Widget build(BuildContext context) {
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 200),
+      child: Container(
+        margin: const EdgeInsets.only(top: 14),
+        padding: const EdgeInsets.all(12),
+        decoration: BoxDecoration(
+          color: Colors.red.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: Colors.red.withValues(alpha: 0.25)),
         ),
-      ],
-    ),
-  );
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Icon(Icons.error_outline, size: 18, color: Colors.red.shade400),
+            const SizedBox(width: 8),
+            Expanded(
+              child: Text(
+                teks,
+                style: Huruf.isi(context, 13, warna: Colors.red.shade400),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 }
 
 void _info(BuildContext context, String teks) {
@@ -102,50 +91,57 @@ void _info(BuildContext context, String teks) {
     ..showSnackBar(SnackBar(content: Text(teks)));
 }
 
-/// Kotak putih membulat dengan bayangan lembut.
-class _Kartu extends StatelessWidget {
-  final Widget child;
-
-  const _Kartu({required this.child});
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: const EdgeInsets.all(16),
-      decoration: BoxDecoration(
-        color: latarKartu,
-        borderRadius: BorderRadius.circular(20),
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: child,
-    );
-  }
-}
-
-/// Kerangka halaman: AppBar + isi di tengah dengan lebar terbatas.
+/// Kerangka halaman: judul serif + isi di tengah dengan lebar terbatas.
+/// [isi] dibungkus ListView; [bawah] menempel di bawah (tombol utama).
 class _Halaman extends StatelessWidget {
   final String judul;
-  final Widget isi;
+  final String? sub;
+  final List<Widget> isi;
+  final Widget? bawah;
 
-  const _Halaman({required this.judul, required this.isi});
+  const _Halaman({
+    required this.judul,
+    required this.isi,
+    this.sub,
+    this.bawah,
+  });
 
   @override
   Widget build(BuildContext context) {
+    final tepi = context.tepi;
     return Scaffold(
-      backgroundColor: _krem,
-      appBar: AppBar(title: Text(judul)),
-      body: Center(
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: isi,
+      body: SafeArea(
+        child: ListView(
+          padding: EdgeInsets.fromLTRB(tepi, 8, tepi, 24),
+          children: [
+            BatasLebar(
+              maks: 560,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  JudulHalaman(judul, sub: sub),
+                  const SizedBox(height: 16),
+                  ...isi,
+                ],
+              ),
+            ),
+          ],
         ),
       ),
+      bottomNavigationBar: bawah == null
+          ? null
+          : SafeArea(
+              child: Padding(
+                padding: EdgeInsets.fromLTRB(tepi, 8, tepi, 12),
+                child: Center(
+                  heightFactor: 1,
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 560),
+                    child: bawah,
+                  ),
+                ),
+              ),
+            ),
     );
   }
 }
@@ -156,58 +152,81 @@ class _GagalMuat extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(24),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(
-              Icons.cloud_off_outlined,
-              size: 56,
-              color: Colors.black26,
-            ),
-            const SizedBox(height: 12),
-            Text(
-              ProfilService.instance.galat ?? 'Gagal memuat data.',
-              textAlign: TextAlign.center,
-              style: TextStyle(color: teksRedup),
-            ),
-            const SizedBox(height: 16),
-            FilledButton(
+    final w = context.wm;
+    return Padding(
+      padding: const EdgeInsets.symmetric(vertical: 40),
+      child: Column(
+        children: [
+          Icon(Icons.cloud_off_outlined, size: 52, color: w.teksLembut),
+          const SizedBox(height: 12),
+          Text(
+            ProfilService.instance.galat ?? 'Gagal memuat data.',
+            textAlign: TextAlign.center,
+            style: Huruf.isi(context, 13.5, warna: w.teksLembut),
+          ),
+          const SizedBox(height: 16),
+          SizedBox(
+            width: 180,
+            child: TombolUtama(
+              teks: 'Coba lagi',
+              sekunder: true,
               onPressed: ProfilService.instance.muatUlang,
-              style: FilledButton.styleFrom(backgroundColor: _marun),
-              child: const Text('Coba lagi'),
             ),
-          ],
-        ),
+          ),
+        ],
       ),
     );
   }
 }
 
-/// Daftar syarat kata sandi (hijau kalau terpenuhi).
-Widget _syarat(String teks, bool ok) {
-  return Padding(
-    padding: const EdgeInsets.only(top: 4),
-    child: Row(
-      children: [
-        Icon(
-          ok ? Icons.check_circle : Icons.radio_button_unchecked,
-          size: 16,
-          color: ok ? Colors.green.shade600 : Colors.black26,
-        ),
-        const SizedBox(width: 6),
-        Text(
-          teks,
-          style: TextStyle(
-            fontSize: 12.5,
-            color: ok ? Colors.green.shade700 : teksRedup,
-          ),
-        ),
-      ],
-    ),
+class _Memuat extends StatelessWidget {
+  const _Memuat();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.all(48),
+    child: Center(child: CircularProgressIndicator()),
   );
+}
+
+/// Syarat kata sandi (hijau kalau terpenuhi).
+class _Syarat extends StatelessWidget {
+  final String teks;
+  final bool ok;
+
+  const _Syarat(this.teks, this.ok);
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Padding(
+      padding: const EdgeInsets.only(top: 5),
+      child: Row(
+        children: [
+          AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            transitionBuilder: (c, a) => ScaleTransition(scale: a, child: c),
+            child: Icon(
+              ok ? Icons.check_circle_rounded : Icons.radio_button_unchecked,
+              key: ValueKey(ok),
+              size: 16,
+              color: ok ? w.hijau : w.garis,
+            ),
+          ),
+          const SizedBox(width: 7),
+          Text(
+            teks,
+            style: Huruf.isi(
+              context,
+              12.5,
+              warna: ok ? w.hijau : w.teksLembut,
+              tebal: ok ? FontWeight.w600 : FontWeight.w400,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 // ---------------------------------------------------------------------
@@ -219,19 +238,18 @@ class UbahProfilPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Halaman(
-      judul: 'Ubah Profil',
-      isi: ListenableBuilder(
-        listenable: ProfilService.instance,
-        builder: (context, _) {
-          final p = ProfilService.instance;
-          if (p.memuat) {
-            return const Center(child: CircularProgressIndicator());
-          }
-          if (p.galat != null) return const _GagalMuat();
-          return const _FormUbahProfil();
-        },
-      ),
+    return ListenableBuilder(
+      listenable: ProfilService.instance,
+      builder: (context, _) {
+        final p = ProfilService.instance;
+        if (p.memuat || p.galat != null) {
+          return _Halaman(
+            judul: 'Ubah profil',
+            isi: [p.memuat ? const _Memuat() : const _GagalMuat()],
+          );
+        }
+        return const _FormUbahProfil();
+      },
     );
   }
 }
@@ -295,28 +313,58 @@ class _FormUbahProfilState extends State<_FormUbahProfil> {
 
   @override
   Widget build(BuildContext context) {
+    final w = context.wm;
     final email = AuthService.instance.user?.email ?? '';
+    final nama = _nama.text.trim();
 
-    return Form(
-      key: _kunci,
-      child: ListView(
-        padding: const EdgeInsets.all(20),
-        children: [
-          _Kartu(
+    return _Halaman(
+      judul: 'Ubah profil',
+      sub: 'Nama dan nomor ini dipakai saat checkout.',
+      bawah: TombolUtama(
+        teks: 'Simpan perubahan',
+        memuat: _menyimpan,
+        onPressed: _simpan,
+      ),
+      isi: [
+        // Inisial nama berubah langsung saat diketik.
+        Center(
+          child: AnimatedSwitcher(
+            duration: const Duration(milliseconds: 200),
+            child: CircleAvatar(
+              key: ValueKey(nama.isEmpty ? '?' : nama[0]),
+              radius: 38,
+              backgroundColor: w.aksen,
+              child: Text(
+                nama.isEmpty ? '?' : nama[0].toUpperCase(),
+                style: Huruf.judul(context, 30, warna: Colors.white),
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(height: 18),
+        Form(
+          key: _kunci,
+          child: Kartu(
+            padding: const EdgeInsets.all(18),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                _label('Nama lengkap'),
+                const _Label('Nama lengkap'),
                 TextFormField(
                   controller: _nama,
                   textCapitalization: TextCapitalization.words,
+                  onChanged: (_) => setState(() {}),
                   validator: (v) => (v == null || v.trim().isEmpty)
                       ? 'Nama wajib diisi'
                       : null,
-                  decoration: _hiasan('Nama kamu', Icons.person_outline),
+                  decoration: _hiasan(
+                    context,
+                    'Nama kamu',
+                    Icons.person_outline,
+                  ),
                 ),
                 const SizedBox(height: 16),
-                _label('Nomor telepon'),
+                const _Label('Nomor telepon'),
                 TextFormField(
                   controller: _telp,
                   keyboardType: TextInputType.phone,
@@ -332,56 +380,40 @@ class _FormUbahProfilState extends State<_FormUbahProfil> {
                         : 'Nomor telepon tidak valid';
                   },
                   decoration: _hiasan(
+                    context,
                     'Contoh: 081234567890',
                     Icons.phone_outlined,
                   ),
                 ),
                 const SizedBox(height: 16),
-                _label('Email'),
+                const _Label('Email'),
                 TextFormField(
                   initialValue: email,
                   enabled: false,
-                  style: TextStyle(color: teksRedup),
+                  style: Huruf.isi(context, 14, warna: w.teksLembut),
                   decoration: _hiasan(
+                    context,
                     '',
                     Icons.mail_outline,
-                    akhir: const Icon(Icons.lock_outline, size: 18),
+                    akhir: Icon(
+                      Icons.lock_outline,
+                      size: 18,
+                      color: w.teksLembut,
+                    ),
                     terkunci: true,
                   ),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   'Email tidak dapat diubah.',
-                  style: TextStyle(fontSize: 12, color: teksRedup),
+                  style: Huruf.isi(context, 12, warna: w.teksLembut),
                 ),
               ],
             ),
           ),
-          if (_galat != null) _kotakGalat(_galat!),
-          const SizedBox(height: 20),
-          FilledButton(
-            onPressed: _menyimpan ? null : _simpan,
-            style: FilledButton.styleFrom(
-              backgroundColor: _marun,
-              minimumSize: const Size.fromHeight(54),
-              textStyle: const TextStyle(
-                fontSize: 15,
-                fontWeight: FontWeight.w700,
-              ),
-            ),
-            child: _menyimpan
-                ? const SizedBox(
-                    width: 22,
-                    height: 22,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 2.4,
-                      color: Colors.white,
-                    ),
-                  )
-                : const Text('Simpan Perubahan'),
-          ),
-        ],
-      ),
+        ),
+        if (_galat != null) _KotakGalat(_galat!),
+      ],
     );
   }
 }
@@ -446,7 +478,7 @@ class AlamatSayaPage extends StatelessWidget {
     final ya = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
-        title: const Text('Hapus alamat?'),
+        title: Text('Hapus alamat?', style: Huruf.judul(ctx, 20)),
         content: const Text('Alamat ini akan dihapus dari akunmu.'),
         actions: [
           TextButton(
@@ -455,9 +487,7 @@ class AlamatSayaPage extends StatelessWidget {
           ),
           TextButton(
             onPressed: () => Navigator.pop(ctx, true),
-            style: TextButton.styleFrom(
-              foregroundColor: Theme.of(ctx).colorScheme.error,
-            ),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade400),
             child: const Text('Hapus'),
           ),
         ],
@@ -473,96 +503,87 @@ class AlamatSayaPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return _Halaman(
-      judul: 'Alamat Tersimpan',
-      isi: ListenableBuilder(
-        listenable: ProfilService.instance,
-        builder: (context, _) {
-          final p = ProfilService.instance;
-          final daftar = p.alamat;
+    return ListenableBuilder(
+      listenable: ProfilService.instance,
+      builder: (context, _) {
+        final p = ProfilService.instance;
+        final daftar = p.alamat;
+        final w = context.wm;
 
-          Widget konten;
-          if (p.memuat) {
-            konten = const Center(child: CircularProgressIndicator());
-          } else if (p.galat != null) {
-            konten = const _GagalMuat();
-          } else if (daftar.isEmpty) {
-            konten = Center(
-              child: Padding(
-                padding: const EdgeInsets.all(24),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(
-                      Icons.location_off_outlined,
-                      size: 72,
-                      color: Colors.black26,
+        final List<Widget> isi;
+        if (p.memuat) {
+          isi = [const _Memuat()];
+        } else if (p.galat != null) {
+          isi = [const _GagalMuat()];
+        } else if (daftar.isEmpty) {
+          isi = [
+            Padding(
+              padding: const EdgeInsets.symmetric(vertical: 40),
+              child: Column(
+                children: [
+                  Container(
+                    padding: const EdgeInsets.all(22),
+                    decoration: BoxDecoration(
+                      color: w.lembut,
+                      shape: BoxShape.circle,
                     ),
-                    SizedBox(height: 12),
-                    Text(
-                      'Belum ada alamat tersimpan',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w600,
-                      ),
+                    child: Icon(
+                      Icons.location_on_outlined,
+                      size: 40,
+                      color: w.aksen,
                     ),
-                    SizedBox(height: 4),
-                    Text(
-                      'Simpan alamat supaya checkout lebih cepat.',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(color: teksRedup),
-                    ),
-                  ],
-                ),
+                  ),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Belum ada alamat tersimpan',
+                    style: Huruf.judul(context, 20),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    'Simpan alamat supaya checkout lebih cepat.',
+                    textAlign: TextAlign.center,
+                    style: Huruf.isi(context, 13, warna: w.teksLembut),
+                  ),
+                ],
               ),
-            );
-          } else {
-            konten = ListView.separated(
-              padding: const EdgeInsets.all(20),
-              itemCount: daftar.length,
-              separatorBuilder: (context, i) => const SizedBox(height: 12),
-              itemBuilder: (context, i) => _KartuAlamat(
-                alamat: daftar[i],
-                utama: i == p.indexUtama,
-                onUbah: () => _ubah(context, i, daftar[i]),
-                onHapus: () => _hapus(context, i),
-                onUtama: i == p.indexUtama
-                    ? null
-                    : () => _jalankan(
-                        context,
-                        () => ProfilService.instance.jadikanUtama(i),
-                        'Alamat utama diganti',
-                      ),
-              ),
-            );
-          }
-
-          return Column(
-            children: [
-              Expanded(child: konten),
-              SafeArea(
-                top: false,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(20, 8, 20, 16),
-                  child: FilledButton.icon(
-                    onPressed: p.memuat ? null : () => _tambah(context),
-                    icon: const Icon(Icons.add_location_alt_outlined),
-                    label: const Text('Tambah Alamat Baru'),
-                    style: FilledButton.styleFrom(
-                      backgroundColor: _marun,
-                      minimumSize: const Size.fromHeight(54),
-                      textStyle: const TextStyle(
-                        fontSize: 15,
-                        fontWeight: FontWeight.w700,
-                      ),
-                    ),
+            ),
+          ];
+        } else {
+          isi = [
+            for (var i = 0; i < daftar.length; i++)
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: MunculPelan(
+                  jeda: i * 50,
+                  child: _KartuAlamat(
+                    alamat: daftar[i],
+                    utama: i == p.indexUtama,
+                    onUbah: () => _ubah(context, i, daftar[i]),
+                    onHapus: () => _hapus(context, i),
+                    onUtama: i == p.indexUtama
+                        ? null
+                        : () => _jalankan(
+                            context,
+                            () => ProfilService.instance.jadikanUtama(i),
+                            'Alamat utama diganti',
+                          ),
                   ),
                 ),
               ),
-            ],
-          );
-        },
-      ),
+          ];
+        }
+
+        return _Halaman(
+          judul: 'Alamat tersimpan',
+          sub: daftar.isEmpty ? null : '${daftar.length} alamat',
+          isi: isi,
+          bawah: TombolUtama(
+            teks: 'Tambah alamat baru',
+            ikon: Icons.add_location_alt_outlined,
+            onPressed: p.memuat ? null : () => _tambah(context),
+          ),
+        );
+      },
     );
   }
 }
@@ -582,68 +603,102 @@ class _KartuAlamat extends StatelessWidget {
     required this.onUtama,
   });
 
-  Widget _chip(String teks, {bool emas = false}) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 3),
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+
+    Widget chip(String teks, {bool emas = false}) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
       decoration: BoxDecoration(
-        color: emas ? _emasMuda : Colors.transparent,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: emas ? _emas : _marun),
+        color: emas ? w.emas.withValues(alpha: 0.15) : w.lembut,
+        borderRadius: BorderRadius.circular(10),
       ),
       child: Text(
         teks,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w700,
-          color: emas ? _marunTua : _marun,
+        style: Huruf.isi(
+          context,
+          11.5,
+          warna: emas ? w.emas : w.aksen,
+          tebal: FontWeight.w700,
         ),
       ),
     );
-  }
 
-  @override
-  Widget build(BuildContext context) {
-    return _Kartu(
+    Widget aksi(
+      IconData ikon,
+      String teks,
+      VoidCallback onTap, {
+      Color? warna,
+    }) => Tekan(
+      onTap: onTap,
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 6),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(ikon, size: 17, color: warna ?? w.aksen),
+            const SizedBox(width: 5),
+            Text(
+              teks,
+              style: Huruf.isi(
+                context,
+                13,
+                warna: warna ?? w.aksen,
+                tebal: FontWeight.w700,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    return Kartu(
+      padding: const EdgeInsets.fromLTRB(16, 16, 10, 8),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              _chip(alamat.label),
+              Icon(
+                alamat.label.toLowerCase() == 'kantor'
+                    ? Icons.business_outlined
+                    : Icons.home_outlined,
+                color: w.aksen,
+                size: 20,
+              ),
+              const SizedBox(width: 8),
+              chip(alamat.label),
               if (utama) ...[
-                const SizedBox(width: 8),
-                _chip('Utama', emas: true),
+                const SizedBox(width: 6),
+                chip('Utama', emas: true),
               ],
             ],
           ),
           const SizedBox(height: 10),
           Text(
-            '${alamat.nama}  |  ${alamat.telp}',
-            style: const TextStyle(fontWeight: FontWeight.w700),
+            '${alamat.nama}  •  ${alamat.telp}',
+            style: Huruf.isi(context, 14, tebal: FontWeight.w700),
           ),
           const SizedBox(height: 4),
-          Text(alamat.lengkap, style: TextStyle(color: teksRedup, height: 1.4)),
-          const SizedBox(height: 6),
+          Padding(
+            padding: const EdgeInsets.only(right: 6),
+            child: Text(
+              alamat.lengkap,
+              style: Huruf.isi(context, 13, warna: w.teksLembut, tinggi: 1.45),
+            ),
+          ),
+          const SizedBox(height: 4),
           Row(
             children: [
               if (onUtama != null)
-                TextButton(
-                  onPressed: onUtama,
-                  child: const Text('Jadikan Utama'),
-                ),
+                aksi(Icons.star_outline_rounded, 'Jadikan utama', onUtama!),
               const Spacer(),
-              TextButton.icon(
-                onPressed: onUbah,
-                icon: const Icon(Icons.edit_outlined, size: 18),
-                label: const Text('Ubah'),
-              ),
-              TextButton.icon(
-                onPressed: onHapus,
-                icon: const Icon(Icons.delete_outline, size: 18),
-                label: const Text('Hapus'),
-                style: TextButton.styleFrom(
-                  foregroundColor: Theme.of(context).colorScheme.error,
-                ),
+              aksi(Icons.edit_outlined, 'Ubah', onUbah),
+              aksi(
+                Icons.delete_outline,
+                'Hapus',
+                onHapus,
+                warna: Colors.red.shade400,
               ),
             ],
           ),
@@ -725,6 +780,7 @@ class _GantiSandiPageState extends State<GantiSandiPage> {
       icon: Icon(
         _lihat ? Icons.visibility_off_outlined : Icons.visibility_outlined,
         size: 20,
+        color: context.wm.teksLembut,
       ),
       onPressed: () => setState(() => _lihat = !_lihat),
     );
@@ -735,88 +791,73 @@ class _GantiSandiPageState extends State<GantiSandiPage> {
     final s = _baru.text;
 
     return _Halaman(
-      judul: 'Ganti Kata Sandi',
-      isi: Form(
-        key: _kunci,
-        child: ListView(
-          padding: const EdgeInsets.all(20),
-          children: [
-            _Kartu(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  _label('Kata sandi lama'),
-                  TextFormField(
-                    controller: _lama,
-                    obscureText: !_lihat,
-                    validator: (v) => (v == null || v.isEmpty)
-                        ? 'Kata sandi lama wajib diisi'
-                        : null,
-                    decoration: _hiasan(
-                      'Masukkan kata sandi lama',
-                      Icons.lock_outline,
-                      akhir: _mata(),
-                    ),
-                  ),
-                  const SizedBox(height: 16),
-                  _label('Kata sandi baru'),
-                  TextFormField(
-                    controller: _baru,
-                    obscureText: !_lihat,
-                    onChanged: (_) => setState(() {}),
-                    validator: (v) => _cekBaru(v ?? ''),
-                    decoration: _hiasan(
-                      'Buat kata sandi yang kuat',
-                      Icons.lock_reset_outlined,
-                      akhir: _mata(),
-                    ),
-                  ),
-                  const SizedBox(height: 8),
-                  _syarat('Minimal 8 karakter', s.length >= 8),
-                  _syarat('Mengandung huruf', RegExp(r'[A-Za-z]').hasMatch(s)),
-                  _syarat('Mengandung angka', RegExp(r'\d').hasMatch(s)),
-                  const SizedBox(height: 16),
-                  _label('Ulangi kata sandi baru'),
-                  TextFormField(
-                    controller: _ulang,
-                    obscureText: !_lihat,
-                    onFieldSubmitted: (_) => _menyimpan ? null : _simpan(),
-                    validator: (v) =>
-                        v == _baru.text ? null : 'Kata sandi tidak sama',
-                    decoration: _hiasan(
-                      'Ketik ulang kata sandi baru',
-                      Icons.lock_outline,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            if (_galat != null) _kotakGalat(_galat!),
-            const SizedBox(height: 20),
-            FilledButton(
-              onPressed: _menyimpan ? null : _simpan,
-              style: FilledButton.styleFrom(
-                backgroundColor: _marun,
-                minimumSize: const Size.fromHeight(54),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w700,
-                ),
-              ),
-              child: _menyimpan
-                  ? const SizedBox(
-                      width: 22,
-                      height: 22,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2.4,
-                        color: Colors.white,
-                      ),
-                    )
-                  : const Text('Ganti Kata Sandi'),
-            ),
-          ],
-        ),
+      judul: 'Keamanan akun',
+      sub: 'Ganti kata sandi secara berkala supaya akun tetap aman.',
+      bawah: TombolUtama(
+        teks: 'Ganti kata sandi',
+        memuat: _menyimpan,
+        onPressed: _simpan,
       ),
+      isi: [
+        Form(
+          key: _kunci,
+          child: Kartu(
+            padding: const EdgeInsets.all(18),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                const _Label('Kata sandi lama'),
+                TextFormField(
+                  controller: _lama,
+                  obscureText: !_lihat,
+                  validator: (v) => (v == null || v.isEmpty)
+                      ? 'Kata sandi lama wajib diisi'
+                      : null,
+                  decoration: _hiasan(
+                    context,
+                    'Masukkan kata sandi lama',
+                    Icons.lock_outline,
+                    akhir: _mata(),
+                  ),
+                ),
+                const SizedBox(height: 16),
+                const _Label('Kata sandi baru'),
+                TextFormField(
+                  controller: _baru,
+                  obscureText: !_lihat,
+                  onChanged: (_) => setState(() {}),
+                  validator: (v) => _cekBaru(v ?? ''),
+                  decoration: _hiasan(
+                    context,
+                    'Buat kata sandi yang kuat',
+                    Icons.lock_reset_outlined,
+                    akhir: _mata(),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                _Syarat('Minimal 8 karakter', s.length >= 8),
+                _Syarat('Mengandung huruf', RegExp(r'[A-Za-z]').hasMatch(s)),
+                _Syarat('Mengandung angka', RegExp(r'\d').hasMatch(s)),
+                const SizedBox(height: 16),
+                const _Label('Ulangi kata sandi baru'),
+                TextFormField(
+                  controller: _ulang,
+                  obscureText: !_lihat,
+                  onFieldSubmitted: (_) => _menyimpan ? null : _simpan(),
+                  validator: (v) =>
+                      v == _baru.text ? null : 'Kata sandi tidak sama',
+                  decoration: _hiasan(
+                    context,
+                    'Ketik ulang kata sandi baru',
+                    Icons.lock_outline,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+        if (_galat != null) _KotakGalat(_galat!),
+      ],
     );
   }
 }

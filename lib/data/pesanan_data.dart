@@ -8,6 +8,8 @@ import '../services/auth_service.dart';
 import '../services/katalog_service.dart';
 import '../services/serialisasi.dart';
 import 'dummy_data.dart' show produkById;
+import 'notifikasi_data.dart';
+import 'umkm_data.dart' show umkmById;
 import 'keranjang_data.dart';
 
 // =====================================================================
@@ -310,6 +312,23 @@ class PesananService {
     for (final p in daftar) {
       batch.set(koleksi.doc(p.id), p.toMap());
     }
+    if (daftar.isNotEmpty) {
+      final p = daftar.first;
+      final bayar = p.status == StatusPesanan.menunggu;
+      NotifikasiService.tambahKeBatch(
+        batch,
+        p.uid,
+        Notifikasi(
+          jenis: JenisNotifikasi.pesanan,
+          judul: bayar ? 'Selesaikan pembayaran' : 'Pesanan dibuat',
+          isi: bayar
+              ? 'Pesanan ${p.no} menunggu pembayaran sebelum ${formatTanggal(p.batasBayar)}.'
+              : 'Pesanan ${p.no} diteruskan ke ${daftar.length} UMKM.',
+          waktu: DateTime.now(),
+          pesananId: p.id,
+        ),
+      );
+    }
     await batch.commit();
   }
 
@@ -321,12 +340,99 @@ class PesananService {
     String? resi,
   }) {
     final r = RiwayatStatus(baru, DateTime.now(), ket);
-    return koleksi.doc(p.id).update({
+    final batch = FirebaseFirestore.instance.batch();
+    batch.update(koleksi.doc(p.id), {
       'status': baru.name,
       'riwayat': [...p.riwayat.map((x) => x.toMap()), r.toMap()],
       'diperbarui': DateTime.now().millisecondsSinceEpoch,
       'resi': ?resi,
     });
+    _kabariPembeli(batch, p, baru, ket: ket, resi: resi);
+    return batch.commit();
+  }
+
+  /// Notifikasi untuk pembeli kalau statusnya diubah orang lain
+  /// (penjual/admin). Perubahan oleh pembeli sendiri tidak dikabarkan.
+  static void _kabariPembeli(
+    WriteBatch batch,
+    Pesanan p,
+    StatusPesanan s, {
+    String ket = '',
+    String? resi,
+    Refund? refund,
+  }) {
+    if (AuthService.instance.uid == p.uid) return;
+    final toko = umkmById(p.umkmId).nama;
+    final (judul, isi) = switch (s) {
+      StatusPesanan.dibayar => (
+        'Pembayaran diterima',
+        'Pesanan ${p.no} dari $toko sudah lunas.',
+      ),
+      StatusPesanan.dikemas => (
+        'Pesanan sedang dikemas',
+        '$toko sudah mengonfirmasi pesanan ${p.no}.',
+      ),
+      StatusPesanan.dikirim => (
+        'Pesanan dalam perjalanan',
+        'Dikirim lewat ${p.kurir}${resi == null || resi.isEmpty ? '' : ', resi $resi'}.',
+      ),
+      StatusPesanan.selesai => (
+        'Pesanan sudah sampai',
+        'Kiriman dari $toko sudah tiba. Jangan lupa beri ulasan, ya.',
+      ),
+      StatusPesanan.dibatalkan => (
+        'Pesanan dibatalkan',
+        '${ket.isEmpty ? '$toko membatalkan pesanan ${p.no}' : '$toko: $ket'}.'
+            '${refund == null ? '' : ' Dana ${rupiah(refund.jumlah)} dikembalikan ke ${refund.tujuan}.'}',
+      ),
+      StatusPesanan.menunggu => ('', ''),
+    };
+    if (judul.isEmpty) return;
+    NotifikasiService.tambahKeBatch(
+      batch,
+      p.uid,
+      Notifikasi(
+        jenis: JenisNotifikasi.pesanan,
+        judul: judul,
+        isi: isi,
+        waktu: DateTime.now(),
+        pesananId: p.id,
+        umkmId: p.umkmId,
+      ),
+    );
+  }
+
+  /// Menyusun perubahan stok untuk [batch]: [tanda] -1 = kurangi, +1 = kembalikan.
+  /// Kalau stok dipisah per varian, stok varian yang diubah.
+  static void _ubahStok(WriteBatch batch, Pesanan p, int tanda) {
+    final db = FirebaseFirestore.instance;
+    final perProduk = <int, List<CartItem>>{};
+    for (final b in p.barang) {
+      perProduk.putIfAbsent(b.produk.id, () => []).add(b);
+    }
+    for (final e in perProduk.entries) {
+      final produk = produkById(e.key);
+      if (produk == null) continue;
+      final ref = db.collection('produk').doc('${e.key}');
+      int aman(int n) => n < 0 ? 0 : n;
+      if (produk.stokPerVarian) {
+        final ubah = <String, int>{};
+        for (final b in e.value) {
+          ubah[b.varian.label] = (ubah[b.varian.label] ?? 0) + b.jumlah;
+        }
+        final varianBaru = [
+          for (final v in produk.varian)
+            v.denganStok(aman((v.stok ?? 0) + tanda * (ubah[v.label] ?? 0))),
+        ];
+        batch.update(ref, {
+          'varian': varianBaru.map((v) => v.toMap()).toList(),
+          'stok': varianBaru.fold<int>(0, (s, v) => s + (v.stok ?? 0)),
+        });
+      } else {
+        final total = e.value.fold<int>(0, (s, b) => s + b.jumlah);
+        batch.update(ref, {'stok': aman(produk.stok + tanda * total)});
+      }
+    }
   }
 
   /// Membatalkan pesanan (oleh pembeli, penjual, atau admin).
@@ -342,12 +448,21 @@ class PesananService {
           ? ket
           : '$ket • Dana ${rupiah(refund.jumlah)} dikembalikan',
     );
-    await koleksi.doc(p.id).update({
+    final batch = FirebaseFirestore.instance.batch();
+    batch.update(koleksi.doc(p.id), {
       'status': StatusPesanan.dibatalkan.name,
       'riwayat': [...p.riwayat.map((x) => x.toMap()), r.toMap()],
       'diperbarui': DateTime.now().millisecondsSinceEpoch,
       if (refund != null) 'refund': refund.toMap(),
     });
+    _kabariPembeli(
+      batch,
+      p,
+      StatusPesanan.dibatalkan,
+      ket: ket,
+      refund: refund,
+    );
+    await batch.commit();
     return refund;
   }
 
@@ -357,19 +472,8 @@ class PesananService {
   static Future<void> kembalikanStok(Pesanan p) async {
     if (p.status != StatusPesanan.dibatalkan || p.stokKembali) return;
     if (p.waktuStatus(StatusPesanan.dikemas) == null) return;
-    final db = FirebaseFirestore.instance;
-    final batch = db.batch();
-    final jumlah = <int, int>{};
-    for (final b in p.barang) {
-      jumlah[b.produk.id] = (jumlah[b.produk.id] ?? 0) + b.jumlah;
-    }
-    for (final e in jumlah.entries) {
-      final produk = produkById(e.key);
-      if (produk == null) continue;
-      batch.update(db.collection('produk').doc('${e.key}'), {
-        'stok': produk.stok + e.value,
-      });
-    }
+    final batch = FirebaseFirestore.instance.batch();
+    _ubahStok(batch, p, 1);
     batch.update(koleksi.doc(p.id), {'stokKembali': true});
     await batch.commit();
   }
@@ -389,19 +493,9 @@ class PesananService {
       'diperbarui': DateTime.now().millisecondsSinceEpoch,
     });
 
-    // Jumlahkan per produk, lalu kurangi stok (tidak sampai minus).
-    final jumlah = <int, int>{};
-    for (final b in p.barang) {
-      jumlah[b.produk.id] = (jumlah[b.produk.id] ?? 0) + b.jumlah;
-    }
-    for (final e in jumlah.entries) {
-      final produk = produkById(e.key);
-      if (produk == null) continue;
-      final sisa = produk.stok - e.value;
-      batch.update(db.collection('produk').doc('${e.key}'), {
-        'stok': sisa < 0 ? 0 : sisa,
-      });
-    }
+    // Kurangi stok (tidak sampai minus), per varian kalau dipisah.
+    _ubahStok(batch, p, -1);
+    _kabariPembeli(batch, p, StatusPesanan.dikemas);
     await batch.commit();
   }
 }

@@ -227,20 +227,12 @@ class FotoProduk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.wm;
     return ClipRRect(
       borderRadius: BorderRadius.circular(sudut),
       child: SizedBox(
         width: ukuran,
         height: ukuran,
-        child: Gambar(
-          produk.gambar,
-          cadangan: Container(
-            color: w.lembut,
-            alignment: Alignment.center,
-            child: Icon(produk.ikon, color: w.aksen, size: ukuran * 0.4),
-          ),
-        ),
+        child: Gambar(produk.gambar, cadangan: FotoCadangan(ikon: produk.ikon)),
       ),
     );
   }

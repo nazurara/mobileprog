@@ -30,12 +30,11 @@ class GambarProduk extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final cadangan = Container(
-      color: context.wm.lembut,
-      alignment: Alignment.center,
-      child: Icon(produk.ikon, size: 44, color: context.wm.aksen),
+    return Gambar(
+      produk.gambar,
+      fit: fit,
+      cadangan: FotoCadangan(ikon: produk.ikon, label: produk.kategori),
     );
-    return Gambar(produk.gambar, fit: fit, cadangan: cadangan);
   }
 }
 

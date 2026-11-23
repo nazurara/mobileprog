@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import '../../data/dummy_data.dart' show produkById;
 import '../../data/keranjang_data.dart';
 import '../../data/umkm_data.dart';
 import '../../theme/app_theme.dart';
@@ -518,7 +519,7 @@ class _DetailPesananState extends State<_DetailPesanan> {
                                   ),
                                 ),
                                 Text(
-                                  '${b.varian.label} × ${b.jumlah}  •  stok kini ${b.produk.stok}',
+                                  '${b.varian.label} × ${b.jumlah}  •  stok kini ${(produkById(b.produk.id) ?? b.produk).stokVarian(b.varian)}',
                                   style: Huruf.isi(
                                     context,
                                     11.5,

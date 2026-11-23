@@ -25,11 +25,12 @@ class KelolaUmkmPage extends StatelessWidget {
       await FirebaseFirestore.instance.collection('umkm').doc(u.id).update({
         'aktif': aktif,
       });
-      if (context.mounted)
+      if (context.mounted) {
         kabar(
           context,
           aktif ? '${u.nama} diaktifkan' : '${u.nama} disembunyikan',
         );
+      }
     } catch (_) {
       if (context.mounted) kabar(context, 'Gagal menyimpan.');
     }

@@ -1,3 +1,7 @@
+import 'umkm_page.dart';
+import '../data/notifikasi_data.dart';
+import 'notifikasi_page.dart';
+
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -191,12 +195,20 @@ class _TombolLonceng extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.wm;
     return ListenableBuilder(
-      listenable: PesananModel.instance,
+      listenable: Listenable.merge([
+        NotifikasiModel.instance,
+        PesananModel.instance,
+      ]),
       builder: (context, _) {
-        final ada = PesananModel.instance.perluBayar > 0;
+        final jumlah =
+            NotifikasiModel.instance.belumDibaca +
+            PesananModel.instance.perluBayar;
         return Tekan(
-          tooltip: 'Kabar terbaru',
-          onTap: () => _bukaKabar(context),
+          tooltip: 'Notifikasi',
+          onTap: () => Navigator.push(
+            context,
+            MaterialPageRoute(builder: (_) => const NotifikasiPage()),
+          ),
           child: Container(
             width: 50,
             height: 50,
@@ -212,19 +224,36 @@ class _TombolLonceng extends StatelessWidget {
               ],
             ),
             child: Stack(
+              clipBehavior: Clip.none,
               alignment: Alignment.center,
               children: [
                 Icon(Icons.notifications_none_rounded, color: w.teks, size: 26),
                 Positioned(
-                  top: 12,
-                  right: 13,
-                  child: Container(
-                    width: 9,
-                    height: 9,
-                    decoration: BoxDecoration(
-                      color: ada ? Colors.redAccent : w.aksen,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: w.kartu, width: 1.5),
+                  top: 6,
+                  right: 4,
+                  child: AnimatedScale(
+                    scale: jumlah > 0 ? 1 : 0,
+                    duration: const Duration(milliseconds: 250),
+                    curve: Curves.easeOutBack,
+                    child: Container(
+                      constraints: const BoxConstraints(minWidth: 18),
+                      height: 18,
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: w.aksen,
+                        borderRadius: BorderRadius.circular(9),
+                        border: Border.all(color: w.kartu, width: 1.5),
+                      ),
+                      child: Text(
+                        jumlah > 9 ? '9+' : '$jumlah',
+                        style: Huruf.isi(
+                          context,
+                          9.5,
+                          warna: Colors.white,
+                          tebal: FontWeight.w800,
+                        ),
+                      ),
                     ),
                   ),
                 ),
@@ -235,100 +264,8 @@ class _TombolLonceng extends StatelessWidget {
       },
     );
   }
-
-  void _bukaKabar(BuildContext context) {
-    final perluBayar = PesananModel.instance.perluBayar;
-    final kabar = <(IconData, String, String)>[
-      if (perluBayar > 0)
-        (
-          Icons.receipt_long_outlined,
-          '$perluBayar pesanan menunggu pembayaran',
-          'Selesaikan pembayaran supaya UMKM bisa segera mengemas.',
-        ),
-      (
-        Icons.confirmation_number_outlined,
-        'Voucher RANTAU10 untuk sanak',
-        'Hemat Rp10.000 untuk belanja oleh-oleh hari ini.',
-      ),
-      (
-        Icons.storefront_outlined,
-        '6 UMKM pilihan sudah buka',
-        'Dari Bukittinggi sampai Pariaman, siap dikirim ke rumah.',
-      ),
-    ];
-
-    showModalBottomSheet<void>(
-      context: context,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) {
-        final w = ctx.wm;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text('Kabar terbaru', style: Huruf.judul(ctx, 22)),
-                const SizedBox(height: 12),
-                for (final k in kabar)
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 10),
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: w.kartu,
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(color: w.garis),
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Container(
-                          padding: const EdgeInsets.all(9),
-                          decoration: BoxDecoration(
-                            color: w.lembut,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Icon(k.$1, color: w.aksen, size: 20),
-                        ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: [
-                              Text(
-                                k.$2,
-                                style: Huruf.isi(
-                                  ctx,
-                                  14,
-                                  tebal: FontWeight.w700,
-                                ),
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                k.$3,
-                                style: Huruf.isi(
-                                  ctx,
-                                  12.5,
-                                  warna: w.teksLembut,
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
 }
 
-/// Kolom cari di Beranda: diketuk -> pindah ke Jelajah dan langsung mengetik.
 class _KolomCariPalsu extends StatelessWidget {
   const _KolomCariPalsu();
 
@@ -902,7 +839,7 @@ class _KartuUmkmMini extends StatelessWidget {
     final jumlah = produkUmkm(umkm.id).length;
 
     return Tekan(
-      onTap: () => bukaJelajah(context, kategori: umkm.kategori),
+      onTap: () => bukaProfilUmkm(context, umkm),
       naikHover: 3,
       child: Container(
         padding: const EdgeInsets.all(12),

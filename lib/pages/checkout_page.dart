@@ -156,12 +156,14 @@ class _CheckoutPageState extends State<CheckoutPage> {
 
   Future<void> _pilihVoucher() async {
     // Indeks voucher; indeks terakhir = "tanpa voucher".
-    final n = daftarVoucher.length;
-    Voucher? v(int i) => i < n ? daftarVoucher[i] : null;
+    final daftar = daftarVoucher;
+    final n = daftar.length;
+    Voucher? v(int i) => i < n ? daftar[i] : null;
+    final idx = daftar.indexWhere((x) => x.kode == _voucher?.kode);
     final hasil = await _lembarPilihan<int>(
       judul: 'Voucher sanak',
       pilihan: List.generate(n + 1, (i) => i),
-      terpilih: _voucher == null ? n : daftarVoucher.indexOf(_voucher!),
+      terpilih: idx == -1 ? n : idx,
       teks: (i) =>
           v(i) == null ? 'Tanpa voucher' : '${v(i)!.kode} • ${v(i)!.judul}',
       ket: (i) {

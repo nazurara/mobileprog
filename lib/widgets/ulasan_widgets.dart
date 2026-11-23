@@ -1,18 +1,18 @@
 import 'package:flutter/material.dart';
 
-import '../theme/app_theme.dart';
-
 import '../data/ulasan_data.dart';
 import '../pages/keranjang_page.dart';
-import 'hover_besar.dart';
+import '../theme/app_theme.dart';
+import 'tekan.dart';
+import 'ui_dasar.dart';
 
 // =====================================================================
 //  KOMPONEN ULASAN: bintang, ringkasan di kartu, daftar ulasan produk,
 //  dan form memberi ulasan.
 // =====================================================================
 
-const Color _warnaBintang = Color(0xFFD4AF37);
-const Color _emasMuda = Color(0xFFF3E2B3);
+/// Warna bintang (emas hangat, sama di terang & gelap).
+const Color _warnaBintang = Color(0xFFD9A441);
 
 /// Bintang >= angka ini dianggap POSITIF, di bawahnya NEGATIF.
 /// Dipakai untuk filter Positif/Negatif dan label di tiap ulasan.
@@ -23,8 +23,8 @@ bool _adalahPositif(int bintang) => bintang >= _batasPositif;
 String _teksSentimen(int bintang) =>
     _adalahPositif(bintang) ? 'Positif' : 'Negatif';
 
-Color _warnaSentimen(int bintang) =>
-    _adalahPositif(bintang) ? Colors.green.shade700 : Colors.red.shade700;
+Color _warnaSentimen(BuildContext context, int bintang) =>
+    _adalahPositif(bintang) ? context.wm.hijau : Colors.red.shade400;
 
 String _koma(double n) => n.toStringAsFixed(1).replaceAll('.', ',');
 
@@ -114,7 +114,7 @@ class RingkasUlasan extends StatelessWidget {
       builder: (context, _) {
         final m = UlasanModel.instance;
         final jumlah = m.jumlah(produkId);
-        final gaya = TextStyle(fontSize: 12, color: teksRedup);
+        final gaya = Huruf.isi(context, 12, warna: context.wm.teksLembut);
 
         return Wrap(
           alignment: alignment,
@@ -124,7 +124,7 @@ class RingkasUlasan extends StatelessWidget {
             const Icon(Icons.star_rounded, size: 16, color: _warnaBintang),
             Text(
               jumlah == 0 ? 'Belum ada ulasan' : _koma(m.rata(produkId)),
-              style: const TextStyle(fontSize: 12, fontWeight: FontWeight.w700),
+              style: Huruf.isi(context, 12, tebal: FontWeight.w700),
             ),
             if (jumlah > 0) Text('($jumlah)', style: gaya),
             Text('·', style: gaya),
@@ -167,7 +167,7 @@ class _UlasanProdukState extends State<UlasanProduk> {
 
   void _pilih(int nilai) {
     setState(() {
-      _filter = nilai;
+      _filter = _filter == nilai && nilai != _fSemua ? _fSemua : nilai;
       _lihatSemua = false;
     });
   }
@@ -183,7 +183,7 @@ class _UlasanProdukState extends State<UlasanProduk> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final w = context.wm;
 
     return ListenableBuilder(
       listenable: UlasanModel.instance,
@@ -200,183 +200,171 @@ class _UlasanProdukState extends State<UlasanProduk> {
         return Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Row(
-              children: [
-                Icon(Icons.reviews_outlined, color: tema.colorScheme.primary),
-                const SizedBox(width: 8),
-                Text(
-                  'Ulasan Pembeli',
-                  style: tema.textTheme.titleMedium?.copyWith(
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 14),
-
             // ----- Ringkasan + sebaran bintang -----
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                SizedBox(
-                  width: 96,
-                  child: Column(
-                    children: [
-                      Text(
-                        jumlah == 0 ? '-' : _koma(rata),
-                        style: TextStyle(
-                          fontSize: 38,
-                          fontWeight: FontWeight.w800,
-                          color: tema.colorScheme.primary,
-                        ),
-                      ),
-                      BarisBintang(nilai: rata, ukuran: 16),
-                      const SizedBox(height: 4),
-                      Text(
-                        '$jumlah ulasan',
-                        style: TextStyle(fontSize: 12, color: teksRedup),
-                      ),
-                    ],
-                  ),
-                ),
-                const SizedBox(width: 12),
-                Expanded(
-                  child: Column(
-                    children: [
-                      for (var s = 5; s >= 1; s--)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 2),
-                          child: Row(
-                            children: [
-                              SizedBox(
-                                width: 12,
-                                child: Text(
-                                  '$s',
-                                  style: const TextStyle(fontSize: 12),
-                                ),
-                              ),
-                              const Icon(
-                                Icons.star_rounded,
-                                size: 12,
-                                color: _warnaBintang,
-                              ),
-                              const SizedBox(width: 6),
-                              Expanded(
-                                child: ClipRRect(
-                                  borderRadius: BorderRadius.circular(4),
-                                  child: LinearProgressIndicator(
-                                    value: jumlah == 0 ? 0 : d[s - 1] / jumlah,
-                                    minHeight: 6,
-                                    color: _warnaBintang,
-                                    backgroundColor: garisTipis,
-                                  ),
-                                ),
-                              ),
-                              const SizedBox(width: 6),
-                              SizedBox(
-                                width: 32,
-                                child: Text(
-                                  '${d[s - 1]}',
-                                  textAlign: TextAlign.right,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: teksRedup,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: 16),
-
-            // ----- Filter jenis: Semua / Positif / Negatif -----
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                ChoiceChip(
-                  label: const Text('Semua'),
-                  selected: _filter == _fSemua,
-                  showCheckmark: false,
-                  onSelected: (_) => _pilih(_fSemua),
-                ),
-                ChoiceChip(
-                  avatar: Icon(
-                    Icons.thumb_up_alt_outlined,
-                    size: 16,
-                    color: Colors.green.shade700,
-                  ),
-                  label: const Text('Positif'),
-                  selected: _filter == _fPositif,
-                  showCheckmark: false,
-                  onSelected: (_) => _pilih(_fPositif),
-                ),
-                ChoiceChip(
-                  avatar: Icon(
-                    Icons.thumb_down_alt_outlined,
-                    size: 16,
-                    color: Colors.red.shade700,
-                  ),
-                  label: const Text('Negatif'),
-                  selected: _filter == _fNegatif,
-                  showCheckmark: false,
-                  onSelected: (_) => _pilih(_fNegatif),
-                ),
-              ],
-            ),
-            const SizedBox(height: 6),
-
-            // ----- Filter bintang: 5 / 4 / 3 / 2 / 1 -----
-            Wrap(
-              spacing: 8,
-              runSpacing: 4,
-              children: [
-                for (var s = 5; s >= 1; s--)
-                  ChoiceChip(
-                    label: Row(
-                      mainAxisSize: MainAxisSize.min,
+            Kartu(
+              child: Row(
+                children: [
+                  SizedBox(
+                    width: 96,
+                    child: Column(
                       children: [
-                        Text('$s'),
-                        const SizedBox(width: 3),
-                        const Icon(
-                          Icons.star_rounded,
-                          size: 15,
-                          color: _warnaBintang,
+                        Text(
+                          jumlah == 0 ? '-' : _koma(rata),
+                          style: Huruf.judul(context, 38, warna: w.aksen),
+                        ),
+                        const SizedBox(height: 2),
+                        BarisBintang(nilai: rata, ukuran: 15),
+                        const SizedBox(height: 4),
+                        Text(
+                          '$jumlah ulasan',
+                          style: Huruf.isi(context, 12, warna: w.teksLembut),
                         ),
                       ],
                     ),
-                    selected: _filter == s,
-                    showCheckmark: false,
-                    onSelected: (_) => _pilih(s),
                   ),
-              ],
+                  const SizedBox(width: 14),
+                  Expanded(
+                    child: Column(
+                      children: [
+                        for (var s = 5; s >= 1; s--)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 2.5),
+                            child: Row(
+                              children: [
+                                SizedBox(
+                                  width: 12,
+                                  child: Text(
+                                    '$s',
+                                    style: Huruf.isi(
+                                      context,
+                                      12,
+                                      tebal: FontWeight.w600,
+                                    ),
+                                  ),
+                                ),
+                                const Icon(
+                                  Icons.star_rounded,
+                                  size: 13,
+                                  color: _warnaBintang,
+                                ),
+                                const SizedBox(width: 6),
+                                Expanded(
+                                  child: ClipRRect(
+                                    borderRadius: BorderRadius.circular(4),
+                                    child: TweenAnimationBuilder<double>(
+                                      tween: Tween(
+                                        begin: 0,
+                                        end: jumlah == 0
+                                            ? 0
+                                            : d[s - 1] / jumlah,
+                                      ),
+                                      duration: const Duration(
+                                        milliseconds: 700,
+                                      ),
+                                      curve: Curves.easeOutCubic,
+                                      builder: (_, v, _) =>
+                                          LinearProgressIndicator(
+                                            value: v,
+                                            minHeight: 7,
+                                            color: _warnaBintang,
+                                            backgroundColor: w.lembut,
+                                          ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  width: 30,
+                                  child: Text(
+                                    '${d[s - 1]}',
+                                    textAlign: TextAlign.right,
+                                    style: Huruf.isi(
+                                      context,
+                                      11,
+                                      warna: w.teksLembut,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+
+            // ----- Filter: Semua / Positif / Negatif / 5..1 bintang -----
+            SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  _ChipFilter(
+                    teks: 'Semua',
+                    aktif: _filter == _fSemua,
+                    onTap: () => _pilih(_fSemua),
+                  ),
+                  _ChipFilter(
+                    teks: 'Positif',
+                    ikon: Icons.thumb_up_alt_outlined,
+                    aktif: _filter == _fPositif,
+                    onTap: () => _pilih(_fPositif),
+                  ),
+                  _ChipFilter(
+                    teks: 'Negatif',
+                    ikon: Icons.thumb_down_alt_outlined,
+                    aktif: _filter == _fNegatif,
+                    onTap: () => _pilih(_fNegatif),
+                  ),
+                  for (var s = 5; s >= 1; s--)
+                    _ChipFilter(
+                      teks: '$s',
+                      ikon: Icons.star_rounded,
+                      ikonDiAkhir: true,
+                      aktif: _filter == s,
+                      onTap: () => _pilih(s),
+                    ),
+                ],
+              ),
             ),
             const SizedBox(height: 14),
 
             Text(
-              'Ulasan dengan komentar · ${terfilter.length}',
-              style: TextStyle(fontSize: 12, color: teksRedup),
+              'Ulasan dengan komentar • ${terfilter.length}',
+              style: Huruf.isi(context, 12, warna: w.teksLembut),
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
 
             // ----- Daftar ulasan (positif ke negatif) -----
-            if (tampil.isEmpty)
-              Padding(
-                padding: const EdgeInsets.symmetric(vertical: 20),
-                child: Center(
-                  child: Text(
-                    _teksKosong(),
-                    style: TextStyle(color: teksRedup),
-                  ),
-                ),
-              )
-            else
-              for (final u in tampil) _KartuUlasan(ulasan: u),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 250),
+              alignment: Alignment.topCenter,
+              child: Column(
+                children: [
+                  if (tampil.isEmpty)
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 20),
+                      child: Center(
+                        child: Text(
+                          _teksKosong(),
+                          style: Huruf.isi(context, 13, warna: w.teksLembut),
+                        ),
+                      ),
+                    )
+                  else
+                    for (var i = 0; i < tampil.length; i++)
+                      MunculPelan(
+                        key: ValueKey(
+                          '${tampil[i].id}|${tampil[i].nama}|$i|$_filter',
+                        ),
+                        jeda: (i * 40).clamp(0, 240),
+                        child: KartuUlasan(ulasan: tampil[i]),
+                      ),
+                ],
+              ),
+            ),
 
             if (terfilter.length > 5)
               Center(
@@ -396,39 +384,139 @@ class _UlasanProdukState extends State<UlasanProduk> {
   }
 }
 
-class _KartuUlasan extends StatelessWidget {
-  final Ulasan ulasan;
+class _ChipFilter extends StatelessWidget {
+  final String teks;
+  final IconData? ikon;
+  final bool ikonDiAkhir;
+  final bool aktif;
+  final VoidCallback onTap;
 
-  const _KartuUlasan({required this.ulasan});
+  const _ChipFilter({
+    required this.teks,
+    required this.aktif,
+    required this.onTap,
+    this.ikon,
+    this.ikonDiAkhir = false,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final w = context.wm;
+    final warna = aktif ? Colors.white : w.teks;
+    final gambarIkon = ikon == null
+        ? null
+        : Icon(
+            ikon,
+            size: 15,
+            color: aktif
+                ? Colors.white
+                : (ikon == Icons.star_rounded ? _warnaBintang : w.teksLembut),
+          );
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Tekan(
+        onTap: onTap,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+          decoration: BoxDecoration(
+            color: aktif ? w.aksen : w.lembut,
+            borderRadius: BorderRadius.circular(20),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (gambarIkon != null && !ikonDiAkhir) ...[
+                gambarIkon,
+                const SizedBox(width: 5),
+              ],
+              Text(
+                teks,
+                style: Huruf.isi(
+                  context,
+                  12.5,
+                  warna: warna,
+                  tebal: FontWeight.w600,
+                ),
+              ),
+              if (gambarIkon != null && ikonDiAkhir) ...[
+                const SizedBox(width: 3),
+                gambarIkon,
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Satu ulasan. [bawah] dipakai panel penjual untuk tombol balas.
+class KartuUlasan extends StatelessWidget {
+  final Ulasan ulasan;
+  final Widget? atas;
+  final Widget? bawah;
+
+  const KartuUlasan({super.key, required this.ulasan, this.atas, this.bawah});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
     final u = ulasan;
-    final warna = _warnaSentimen(u.bintang);
+    final warna = _warnaSentimen(context, u.bintang);
     final inisial = u.nama.isEmpty ? '?' : u.nama[0].toUpperCase();
+
+    Widget pil(String teks, {IconData? ikon, Color? warnaTeks, Color? latar}) =>
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+          decoration: BoxDecoration(
+            color: latar ?? w.lembut,
+            borderRadius: BorderRadius.circular(10),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (ikon != null) ...[
+                Icon(ikon, size: 13, color: warnaTeks ?? w.aksen),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                teks,
+                style: Huruf.isi(
+                  context,
+                  11,
+                  warna: warnaTeks ?? w.aksen,
+                  tebal: FontWeight.w700,
+                ),
+              ),
+            ],
+          ),
+        );
 
     return Container(
       margin: const EdgeInsets.only(bottom: 10),
       padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: latarLembut,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: garisTipis),
+        color: w.kartu,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: w.garis),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          ?atas,
           Row(
             children: [
               CircleAvatar(
-                radius: 16,
-                backgroundColor: _emasMuda,
+                radius: 17,
+                backgroundColor: w.lembut,
                 child: Text(
                   inisial,
-                  style: TextStyle(
-                    fontWeight: FontWeight.w800,
-                    color: tema.colorScheme.primary,
+                  style: Huruf.isi(
+                    context,
+                    14,
+                    warna: w.aksen,
+                    tebal: FontWeight.w800,
                   ),
                 ),
               ),
@@ -443,57 +531,40 @@ class _KartuUlasan extends StatelessWidget {
                           child: Text(
                             u.nama,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(fontWeight: FontWeight.w700),
+                            style: Huruf.isi(
+                              context,
+                              13.5,
+                              tebal: FontWeight.w700,
+                            ),
                           ),
                         ),
                         if (u.dariPengguna) ...[
                           const SizedBox(width: 6),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 6,
-                              vertical: 1,
-                            ),
-                            decoration: BoxDecoration(
-                              color: _emasMuda,
-                              borderRadius: BorderRadius.circular(8),
-                            ),
-                            child: Text(
-                              'Ulasanmu',
-                              style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w700,
-                                color: tema.colorScheme.primary,
-                              ),
-                            ),
+                          pil(
+                            'Pembeli',
+                            ikon: Icons.verified_outlined,
+                            warnaTeks: w.hijau,
+                            latar: w.hijauLatar,
                           ),
                         ],
                       ],
                     ),
+                    const SizedBox(height: 1),
                     Text(
                       _tglPendek(u.waktu),
-                      style: TextStyle(fontSize: 11, color: teksRedup),
+                      style: Huruf.isi(context, 11, warna: w.teksLembut),
                     ),
                   ],
                 ),
               ),
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                decoration: BoxDecoration(
-                  color: warna.withValues(alpha: 0.10),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  _teksSentimen(u.bintang),
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    color: warna,
-                  ),
-                ),
+              pil(
+                _teksSentimen(u.bintang),
+                warnaTeks: warna,
+                latar: warna.withValues(alpha: 0.1),
               ),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
 
           // Bintang + varian yang dibeli pengulas
           Wrap(
@@ -503,41 +574,65 @@ class _KartuUlasan extends StatelessWidget {
             children: [
               BarisBintang(nilai: u.bintang.toDouble(), ukuran: 16),
               if (u.varian != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: _emasMuda.withValues(alpha: 0.5),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        Icons.shopping_bag_outlined,
-                        size: 13,
-                        color: tema.colorScheme.primary,
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        'Varian: ${u.varian}',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w600,
-                          color: tema.colorScheme.primary,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+                pil('Varian: ${u.varian}', ikon: Icons.shopping_bag_outlined),
             ],
           ),
           if (u.komentar.isNotEmpty) ...[
             const SizedBox(height: 8),
-            Text(u.komentar, style: const TextStyle(height: 1.4)),
+            Text(u.komentar, style: Huruf.isi(context, 13.5, tinggi: 1.5)),
           ],
+
+          // Balasan penjual
+          if (u.sudahDibalas) ...[
+            const SizedBox(height: 10),
+            Container(
+              width: double.infinity,
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: w.lembut,
+                borderRadius: BorderRadius.circular(14),
+                border: Border(left: BorderSide(color: w.aksen, width: 3)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Icon(Icons.storefront_outlined, size: 15, color: w.aksen),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Balasan penjual',
+                        style: Huruf.isi(
+                          context,
+                          12,
+                          warna: w.aksen,
+                          tebal: FontWeight.w700,
+                        ),
+                      ),
+                      if (u.waktuBalasan != null) ...[
+                        const Spacer(),
+                        Text(
+                          _tglPendek(u.waktuBalasan!),
+                          style: Huruf.isi(context, 10.5, warna: w.teksLembut),
+                        ),
+                      ],
+                    ],
+                  ),
+                  const SizedBox(height: 5),
+                  Text(
+                    u.balasan,
+                    style: Huruf.isi(
+                      context,
+                      13,
+                      warna: w.teksLembut,
+                      tinggi: 1.45,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+          ?bawah,
         ],
       ),
     );
@@ -556,33 +651,63 @@ class TombolUlasan extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final w = context.wm;
     return ListenableBuilder(
       listenable: UlasanModel.instance,
       builder: (context, _) {
         final u = UlasanModel.instance.ulasanDari(pesanan.no, item.produk.id);
 
-        if (u != null) {
-          return Row(
-            mainAxisAlignment: MainAxisAlignment.end,
-            children: [
-              Text(
-                'Ulasanmu  ',
-                style: TextStyle(fontSize: 12, color: teksRedup),
-              ),
-              BarisBintang(nilai: u.bintang.toDouble(), ukuran: 18),
-            ],
-          );
-        }
-
-        return Align(
-          alignment: Alignment.centerRight,
-          child: HoverBesar(
-            child: OutlinedButton.icon(
-              onPressed: () => bukaFormUlasan(context, pesanan, item),
-              icon: const Icon(Icons.star_outline_rounded, size: 18),
-              label: const Text('Beri Ulasan'),
-            ),
-          ),
+        return AnimatedSwitcher(
+          duration: const Duration(milliseconds: 250),
+          child: u != null
+              ? Row(
+                  key: const ValueKey('sudah'),
+                  mainAxisAlignment: MainAxisAlignment.end,
+                  children: [
+                    Text(
+                      'Ulasanmu  ',
+                      style: Huruf.isi(context, 12, warna: w.teksLembut),
+                    ),
+                    BarisBintang(nilai: u.bintang.toDouble(), ukuran: 18),
+                  ],
+                )
+              : Align(
+                  key: const ValueKey('belum'),
+                  alignment: Alignment.centerRight,
+                  child: Tekan(
+                    onTap: () => bukaFormUlasan(context, pesanan, item),
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 14,
+                        vertical: 8,
+                      ),
+                      decoration: BoxDecoration(
+                        color: w.lembut,
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.star_outline_rounded,
+                            size: 18,
+                            color: w.aksen,
+                          ),
+                          const SizedBox(width: 6),
+                          Text(
+                            'Beri ulasan',
+                            style: Huruf.isi(
+                              context,
+                              13,
+                              warna: w.aksen,
+                              tebal: FontWeight.w700,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
         );
       },
     );
@@ -658,22 +783,16 @@ class _FormUlasanState extends State<_FormUlasan> {
 
   @override
   Widget build(BuildContext context) {
-    final tema = Theme.of(context);
+    final w = context.wm;
     final p = widget.item.produk;
-
-    final placeholder = Container(
-      color: tema.colorScheme.primaryContainer,
-      alignment: Alignment.center,
-      child: Icon(p.ikon, size: 26),
-    );
 
     return SafeArea(
       child: SingleChildScrollView(
         padding: EdgeInsets.fromLTRB(
-          20,
+          22,
           0,
-          20,
-          16 + MediaQuery.of(context).viewInsets.bottom,
+          22,
+          18 + MediaQuery.of(context).viewInsets.bottom,
         ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
@@ -681,21 +800,7 @@ class _FormUlasanState extends State<_FormUlasan> {
           children: [
             Row(
               children: [
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(12),
-                  child: SizedBox(
-                    width: 60,
-                    height: 60,
-                    child: p.gambar.isEmpty
-                        ? placeholder
-                        : Image.asset(
-                            p.gambar,
-                            fit: BoxFit.cover,
-                            errorBuilder: (context, error, stack) =>
-                                placeholder,
-                          ),
-                  ),
-                ),
+                FotoProduk(produk: p, ukuran: 62),
                 const SizedBox(width: 12),
                 Expanded(
                   child: Column(
@@ -705,43 +810,43 @@ class _FormUlasanState extends State<_FormUlasan> {
                         p.nama,
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(fontWeight: FontWeight.w700),
+                        style: Huruf.judul(context, 17),
                       ),
+                      const SizedBox(height: 3),
                       Text(
                         'Varian: ${widget.item.varian.label}',
-                        style: TextStyle(fontSize: 12, color: teksRedup),
+                        style: Huruf.isi(context, 12, warna: w.teksLembut),
                       ),
                     ],
                   ),
                 ),
               ],
             ),
-            const Divider(height: 28),
-            const Text(
+            Divider(height: 30, color: w.garis),
+            Text(
               'Bagaimana kualitas produknya?',
-              style: TextStyle(fontWeight: FontWeight.bold),
+              style: Huruf.isi(context, 14.5, tebal: FontWeight.w700),
             ),
-            const SizedBox(height: 10),
+            const SizedBox(height: 12),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 for (var i = 1; i <= 5; i++)
-                  MouseRegion(
-                    cursor: SystemMouseCursors.click,
-                    child: GestureDetector(
-                      onTap: () => setState(() => _nilai = i),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(horizontal: 4),
-                        child: AnimatedScale(
-                          scale: i <= _nilai ? 1.12 : 1.0,
-                          duration: const Duration(milliseconds: 150),
-                          child: Icon(
-                            i <= _nilai
-                                ? Icons.star_rounded
-                                : Icons.star_outline_rounded,
-                            size: 44,
-                            color: _warnaBintang,
-                          ),
+                  Tekan(
+                    onTap: () => setState(() => _nilai = i),
+                    skalaTekan: 0.8,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 4),
+                      child: AnimatedScale(
+                        scale: i <= _nilai ? 1.12 : 1.0,
+                        duration: const Duration(milliseconds: 180),
+                        curve: Curves.easeOutBack,
+                        child: Icon(
+                          i <= _nilai
+                              ? Icons.star_rounded
+                              : Icons.star_outline_rounded,
+                          size: 44,
+                          color: _warnaBintang,
                         ),
                       ),
                     ),
@@ -750,35 +855,35 @@ class _FormUlasanState extends State<_FormUlasan> {
             ),
             const SizedBox(height: 6),
             Center(
-              child: Text(
-                _nilai == 0
-                    ? 'Ketuk bintang untuk menilai'
-                    : _label[_nilai - 1],
-                style: TextStyle(
-                  fontWeight: _nilai == 0 ? FontWeight.normal : FontWeight.w700,
-                  color: _nilai == 0 ? teksRedup : tema.colorScheme.primary,
+              child: AnimatedSwitcher(
+                duration: const Duration(milliseconds: 180),
+                child: Text(
+                  _nilai == 0
+                      ? 'Ketuk bintang untuk menilai'
+                      : _label[_nilai - 1],
+                  key: ValueKey(_nilai),
+                  style: Huruf.isi(
+                    context,
+                    13.5,
+                    warna: _nilai == 0 ? w.teksLembut : w.aksen,
+                    tebal: _nilai == 0 ? FontWeight.w400 : FontWeight.w700,
+                  ),
                 ),
               ),
             ),
-            const SizedBox(height: 14),
+            const SizedBox(height: 16),
             TextField(
               controller: _komentar,
               maxLines: 4,
               maxLength: 300,
               decoration: const InputDecoration(
                 hintText: 'Ceritakan pengalamanmu (opsional)',
-                border: OutlineInputBorder(
-                  borderRadius: BorderRadius.all(Radius.circular(14)),
-                ),
               ),
             ),
             const SizedBox(height: 8),
-            FilledButton(
+            TombolUtama(
+              teks: 'Kirim ulasan',
               onPressed: _nilai == 0 ? null : _kirim,
-              style: FilledButton.styleFrom(
-                minimumSize: const Size.fromHeight(52),
-              ),
-              child: const Text('Kirim Ulasan'),
             ),
           ],
         ),

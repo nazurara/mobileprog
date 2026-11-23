@@ -52,8 +52,9 @@ class _KelolaAkunPageState extends State<KelolaAkunPage> {
     }
     try {
       await DaftarAkun.aturPeran(a.uid, hasil.$1, umkmId: hasil.$2);
-      if (mounted)
+      if (mounted) {
         kabar(context, 'Peran ${a.nama.isEmpty ? a.email : a.nama} diperbarui');
+      }
     } catch (_) {
       if (mounted) kabar(context, 'Gagal menyimpan peran.');
     }

@@ -39,17 +39,23 @@ class _ProdukSayaPageState extends State<ProdukSayaPage> {
   Future<void> _ubahAktif(Product p, bool aktif) async {
     try {
       await _koleksi.doc('${p.id}').update({'aktif': aktif});
-      if (mounted)
+      if (mounted) {
         kabar(
           context,
           aktif ? '${p.nama} ditampilkan' : '${p.nama} disembunyikan',
         );
+      }
     } catch (_) {
       if (mounted) kabar(context, 'Gagal menyimpan. Periksa peran akunmu.');
     }
   }
 
   Future<void> _ubahStok(Product p) async {
+    // Stok per varian diatur di form produk.
+    if (p.stokPerVarian) {
+      _form(produk: p);
+      return;
+    }
     final c = TextEditingController(text: '${p.stok}');
     final hasil = await showDialog<int>(
       context: context,
@@ -356,12 +362,15 @@ class ProdukFormPage extends StatefulWidget {
 class _BarisVarian {
   final TextEditingController label;
   final TextEditingController harga;
-  _BarisVarian(String l, int h)
+  final TextEditingController stok;
+  _BarisVarian(String l, int h, [int? s])
     : label = TextEditingController(text: l),
-      harga = TextEditingController(text: h == 0 ? '' : '$h');
+      harga = TextEditingController(text: h == 0 ? '' : '$h'),
+      stok = TextEditingController(text: s == null ? '' : '$s');
   void dispose() {
     label.dispose();
     harga.dispose();
+    stok.dispose();
   }
 }
 
@@ -385,8 +394,9 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
         in (_p?.varian.isNotEmpty ?? false)
             ? _p!.varian
             : [Varian('', _p?.harga ?? 0)])
-      _BarisVarian(v.label, v.harga),
+      _BarisVarian(v.label, v.harga, v.stok),
   ];
+  late bool _stokPerVarian = _p?.stokPerVarian ?? false;
   late bool _aktif = _p?.aktif ?? true;
   late bool _unggulan = _p?.unggulan ?? false;
   late String _umkmId = widget.umkmId;
@@ -425,7 +435,11 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
     final varian = [
       for (final v in _varian)
         if (v.label.text.trim().isNotEmpty)
-          Varian(v.label.text.trim(), bacaAngka(v.harga.text)),
+          Varian(
+            v.label.text.trim(),
+            bacaAngka(v.harga.text),
+            stok: _stokPerVarian ? bacaAngka(v.stok.text) : null,
+          ),
     ];
     if (varian.isEmpty) {
       kabar(context, 'Isi minimal satu pilihan ukuran/warna dengan harganya.');
@@ -453,7 +467,9 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
       satuanStok: _satuanStok.text.trim().isEmpty
           ? 'buah'
           : _satuanStok.text.trim(),
-      stok: bacaAngka(_stok.text),
+      stok: _stokPerVarian
+          ? varian.fold<int>(0, (s, v) => s + (v.stok ?? 0))
+          : bacaAngka(_stok.text),
       label: _label.text.trim(),
       tagline: _tagline.text.trim(),
       komposisi: _komposisi.text.trim(),
@@ -635,6 +651,20 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
                                 ),
                               ),
                             ),
+                            if (_stokPerVarian) ...[
+                              const SizedBox(width: 8),
+                              Expanded(
+                                flex: 2,
+                                child: TextFormField(
+                                  controller: _varian[i].stok,
+                                  keyboardType: TextInputType.number,
+                                  validator: angka,
+                                  decoration: const InputDecoration(
+                                    hintText: 'Stok',
+                                  ),
+                                ),
+                              ),
+                            ],
                             IconButton(
                               tooltip: 'Hapus pilihan',
                               onPressed: _varian.length == 1
@@ -662,18 +692,33 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
                         label: const Text('Tambah pilihan'),
                       ),
                     ),
-                    const SizedBox(height: 8),
+                    SwitchListTile(
+                      contentPadding: EdgeInsets.zero,
+                      value: _stokPerVarian,
+                      onChanged: (v) => setState(() => _stokPerVarian = v),
+                      title: Text(
+                        'Stok terpisah per pilihan',
+                        style: Huruf.isi(context, 13.5, tebal: FontWeight.w600),
+                      ),
+                      subtitle: Text(
+                        'mis. 250 g tinggal 3, 500 g masih 10',
+                        style: Huruf.isi(context, 12, warna: w.teksLembut),
+                      ),
+                    ),
+                    const SizedBox(height: 4),
                     Row(
                       children: [
-                        Expanded(
-                          child: IsianPanel(
-                            label: 'Stok',
-                            controller: _stok,
-                            keyboard: TextInputType.number,
-                            validator: angka,
+                        if (!_stokPerVarian) ...[
+                          Expanded(
+                            child: IsianPanel(
+                              label: 'Stok',
+                              controller: _stok,
+                              keyboard: TextInputType.number,
+                              validator: angka,
+                            ),
                           ),
-                        ),
-                        const SizedBox(width: 12),
+                          const SizedBox(width: 12),
+                        ],
                         Expanded(
                           child: IsianPanel(
                             label: 'Satuan stok',

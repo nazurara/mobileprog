@@ -8,13 +8,21 @@ import 'package:flutter/material.dart';
 // =====================================================================
 
 /// Satu pilihan ukuran/warna lengkap dengan harganya.
+/// [stok] null = varian ini memakai stok produk (stok bersama).
 class Varian {
   final String label;
   final int harga;
+  final int? stok;
 
-  const Varian(this.label, this.harga);
+  const Varian(this.label, this.harga, {this.stok});
 
-  Map<String, dynamic> toMap() => {'label': label, 'harga': harga};
+  Varian denganStok(int? baru) => Varian(label, harga, stok: baru);
+
+  Map<String, dynamic> toMap() => {
+    'label': label,
+    'harga': harga,
+    'stok': ?stok,
+  };
 }
 
 class Product {
@@ -87,6 +95,22 @@ class Product {
 
   bool get habis => stok <= 0;
 
+  /// true kalau setiap varian punya stok sendiri.
+  bool get stokPerVarian =>
+      varian.isNotEmpty && varian.every((v) => v.stok != null);
+
+  /// Stok untuk satu varian (dicari dari labelnya). Kalau stok tidak
+  /// dipisah per varian, yang dipakai stok produk.
+  int stokVarian(Varian v) {
+    if (!stokPerVarian) return stok;
+    for (final x in varian) {
+      if (x.label == v.label) return x.stok ?? 0;
+    }
+    return 0;
+  }
+
+  bool habisVarian(Varian v) => stokVarian(v) <= 0;
+
   IconData get ikon => ikonKategori(kategori);
 
   // ----- Firestore -----
@@ -98,11 +122,20 @@ class Product {
     final varian = ((m['varian'] as List?) ?? const [])
         .whereType<Map>()
         .map(
-          (v) =>
-              Varian('${v['label'] ?? ''}', (v['harga'] as num?)?.toInt() ?? 0),
+          (v) => Varian(
+            '${v['label'] ?? ''}',
+            (v['harga'] as num?)?.toInt() ?? 0,
+            stok: (v['stok'] as num?)?.toInt(),
+          ),
         )
         .where((v) => v.label.isNotEmpty)
         .toList();
+
+    // Stok per varian -> stok produk = jumlah semua varian.
+    final perVarian = varian.isNotEmpty && varian.every((v) => v.stok != null);
+    final totalStok = perVarian
+        ? varian.fold<int>(0, (s, v) => s + (v.stok ?? 0))
+        : n('stok');
 
     // Harga mulai = varian termurah (kalau ada varian).
     var harga = n('harga');
@@ -121,7 +154,7 @@ class Product {
       varian: varian,
       satuan: s('satuan'),
       satuanStok: s('satuanStok', 'bungkus'),
-      stok: n('stok'),
+      stok: totalStok,
       label: s('label'),
       tagline: s('tagline'),
       komposisi: s('komposisi'),

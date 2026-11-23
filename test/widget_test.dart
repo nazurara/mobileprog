@@ -8,15 +8,22 @@ void main() {
     expect(daftarKategori.length, 6);
     expect(daftarUmkmAwal.length, 6);
     for (final k in daftarKategori) {
-      expect(umkmKategori(k), isNotNull, reason: 'Kategori $k belum punya UMKM');
+      expect(
+        umkmKategori(k),
+        isNotNull,
+        reason: 'Kategori $k belum punya UMKM',
+      );
     }
   });
 
   test('Setiap produk terhubung ke UMKM yang benar', () {
     for (final p in daftarProdukAwal) {
       expect(p.umkm.id, p.umkmId);
-      expect(p.umkm.kategori, p.kategori,
-          reason: '${p.nama} beda kategori dengan UMKM-nya');
+      expect(
+        p.umkm.kategori,
+        p.kategori,
+        reason: '${p.nama} beda kategori dengan UMKM-nya',
+      );
       expect(p.varian, isNotEmpty, reason: '${p.nama} belum punya varian');
     }
   });
@@ -33,5 +40,24 @@ void main() {
   test('Format rupiah sesuai desain', () {
     expect(rupiah(38000), 'Rp38.000');
     expect(rupiah(475000), 'Rp475.000');
+  });
+
+  test('Stok per varian dijumlahkan jadi stok produk', () {
+    final p = Product.fromMap('99', {
+      'nama': 'Uji',
+      'kategori': 'Keripik',
+      'deskripsi': '',
+      'umkmId': 'x',
+      'stok': 999,
+      'varian': [
+        {'label': '250 g', 'harga': 20000, 'stok': 3},
+        {'label': '500 g', 'harga': 35000, 'stok': 0},
+      ],
+    });
+    expect(p.stokPerVarian, isTrue);
+    expect(p.stok, 3);
+    expect(p.stokVarian(p.varian[0]), 3);
+    expect(p.habisVarian(p.varian[1]), isTrue);
+    expect(p.harga, 20000);
   });
 }

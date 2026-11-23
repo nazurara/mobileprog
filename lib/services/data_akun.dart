@@ -1,3 +1,5 @@
+import '../data/notifikasi_data.dart';
+
 import 'dart:async';
 
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -117,6 +119,7 @@ void pasangDataAkun() {
     CartModel.instance.ganti(uid);
     FavoritModel.instance.ganti(uid);
     PesananModel.instance.ganti(uid);
+    NotifikasiModel.instance.ganti(uid);
     UlasanModel.instance.gantiAkun();
     bersihkanAlamatSesi();
   }

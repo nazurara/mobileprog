@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
 
+import '../theme/app_theme.dart';
+
 /// Menampilkan gambar dari asset ("assets/images/...") ATAU dari internet
 /// ("https://..."). Foto yang nanti diunggah penjual akan berupa URL.
 class Gambar extends StatelessWidget {
@@ -21,6 +23,9 @@ class Gambar extends StatelessWidget {
       return Image.network(
         sumber,
         fit: fit,
+        // Di web: kalau situs foto tidak mengizinkan (CORS), tetap tampil
+        // memakai elemen <img> biasa.
+        webHtmlElementStrategy: WebHtmlElementStrategy.fallback,
         width: double.infinity,
         height: double.infinity,
         errorBuilder: (_, _, _) => cadangan,
@@ -35,6 +40,67 @@ class Gambar extends StatelessWidget {
       width: double.infinity,
       height: double.infinity,
       errorBuilder: (_, _, _) => cadangan,
+    );
+  }
+}
+
+/// Pengganti foto yang seragam untuk produk/toko yang belum punya foto:
+/// gradasi lembut + ikon kategori (+ nama kategori kalau ruangnya cukup).
+class FotoCadangan extends StatelessWidget {
+  final IconData ikon;
+  final String? label;
+
+  const FotoCadangan({super.key, required this.ikon, this.label});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return LayoutBuilder(
+      builder: (context, c) {
+        final sisi = c.biggest.shortestSide.isFinite
+            ? c.biggest.shortestSide
+            : 120.0;
+        final besar = sisi >= 120 && label != null;
+        return DecoratedBox(
+          decoration: BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [w.lembut, w.emas.withValues(alpha: 0.18)],
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              // Ikon besar samar di pojok sebagai motif.
+              Positioned(
+                right: -sisi * 0.12,
+                bottom: -sisi * 0.12,
+                child: Icon(
+                  ikon,
+                  size: sisi * 0.75,
+                  color: w.aksen.withValues(alpha: 0.06),
+                ),
+              ),
+              Center(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(ikon, size: sisi * 0.32, color: w.aksen),
+                    if (besar) ...[
+                      SizedBox(height: sisi * 0.04),
+                      Text(
+                        label!.toUpperCase(),
+                        style: Huruf.label(context, ukuran: 10),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

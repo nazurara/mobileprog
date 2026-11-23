@@ -1,7 +1,9 @@
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
 import '../models/product.dart';
 import '../models/umkm.dart';
+import 'dummy_data.dart' show produkById;
 import '../pages/app_shell.dart' show TabToko, bukaTab, tabToko;
 import '../pages/varian_produk.dart';
 import '../services/data_akun.dart';
@@ -136,13 +138,17 @@ class CartModel extends ChangeNotifier with DataAkun {
   /// Posisi barang di keranjang (-1 kalau tidak ada). Untuk fitur batal hapus.
   int indeksDari(CartItem item) => _cari(item.kunci);
 
-  /// Batas jumlah untuk satu produk: stok (kalau ada) dan batas umum.
-  int batas(Product p) =>
-      p.stok > 0 && p.stok < maksPerProduk ? p.stok : maksPerProduk;
+  /// Batas jumlah untuk satu produk/varian: stok (kalau ada) dan batas umum.
+  /// Selalu memakai data katalog terbaru.
+  int batas(Product p, [Varian? v]) {
+    final terbaru = produkById(p.id) ?? p;
+    final s = v == null ? terbaru.stok : terbaru.stokVarian(v);
+    return s > 0 && s < maksPerProduk ? s : maksPerProduk;
+  }
 
   /// Mengembalikan false kalau sudah mencapai batas pembelian.
   bool tambah(Product p, Varian v, {int jumlah = 1}) {
-    final maks = batas(p);
+    final maks = batas(p, v);
     final kunci = '${p.id}|${v.label}';
     final idx = _cari(kunci);
     if (idx == -1) {
@@ -312,6 +318,9 @@ class Voucher {
   final bool gratisOngkir;
   final int maksimal;
 
+  /// false = disembunyikan admin (tidak bisa dipakai).
+  final bool aktif;
+
   const Voucher({
     required this.kode,
     required this.judul,
@@ -320,7 +329,32 @@ class Voucher {
     this.potonganTetap = 0,
     this.gratisOngkir = false,
     this.maksimal = 0,
+    this.aktif = true,
   });
+
+  Map<String, dynamic> toMap() => {
+    'judul': judul,
+    'syarat': syarat,
+    'minBelanja': minBelanja,
+    'potonganTetap': potonganTetap,
+    'gratisOngkir': gratisOngkir,
+    'maksimal': maksimal,
+    'aktif': aktif,
+  };
+
+  static Voucher fromMap(String kode, Map<String, dynamic> m) {
+    int n(String k) => (m[k] as num?)?.toInt() ?? 0;
+    return Voucher(
+      kode: kode,
+      judul: '${m['judul'] ?? kode}',
+      syarat: '${m['syarat'] ?? ''}',
+      minBelanja: n('minBelanja'),
+      potonganTetap: n('potonganTetap'),
+      gratisOngkir: m['gratisOngkir'] == true,
+      maksimal: n('maksimal'),
+      aktif: m['aktif'] != false,
+    );
+  }
 
   bool bisaDipakai(int subtotal) => subtotal >= minBelanja;
 
@@ -332,7 +366,12 @@ class Voucher {
   }
 }
 
-const List<Voucher> daftarVoucher = [
+/// Voucher yang sedang berlaku (dari Firestore "voucher", diatur admin).
+/// Kalau koleksi masih kosong/gagal dimuat, voucher bawaan yang dipakai.
+List<Voucher> get daftarVoucher => VoucherService.instance.berlaku;
+
+/// Voucher bawaan (dipakai sebelum admin mengatur voucher sendiri).
+const List<Voucher> voucherBawaan = [
   Voucher(
     kode: 'RANTAU10',
     judul: 'Hemat Rp10.000 untuk sanak',
@@ -349,6 +388,44 @@ const List<Voucher> daftarVoucher = [
     maksimal: 20000,
   ),
 ];
+
+class VoucherService extends ChangeNotifier {
+  VoucherService._() {
+    FirebaseFirestore.instance.collection('voucher').snapshots().listen((s) {
+      _dariServer = s.docs.map((d) => Voucher.fromMap(d.id, d.data())).toList()
+        ..sort((a, b) => a.minBelanja.compareTo(b.minBelanja));
+      notifyListeners();
+    }, onError: (Object e) => debugPrint('voucher: $e'));
+  }
+  static final VoucherService instance = VoucherService._();
+
+  /// null = belum dimuat.
+  List<Voucher>? _dariServer;
+
+  /// Semua voucher (termasuk yang nonaktif) untuk panel admin.
+  List<Voucher> get semua => _dariServer ?? const [];
+
+  /// true kalau admin belum pernah menyimpan voucher.
+  bool get masihBawaan => _dariServer == null || _dariServer!.isEmpty;
+
+  List<Voucher> get berlaku =>
+      masihBawaan ? voucherBawaan : _dariServer!.where((v) => v.aktif).toList();
+
+  static CollectionReference<Map<String, dynamic>> get koleksi =>
+      FirebaseFirestore.instance.collection('voucher');
+
+  static Future<void> simpan(Voucher v) => koleksi.doc(v.kode).set(v.toMap());
+  static Future<void> hapus(String kode) => koleksi.doc(kode).delete();
+
+  /// Menyalin voucher bawaan ke Firestore supaya bisa diubah admin.
+  static Future<void> salinBawaan() async {
+    final batch = FirebaseFirestore.instance.batch();
+    for (final v in voucherBawaan) {
+      batch.set(koleksi.doc(v.kode), v.toMap());
+    }
+    await batch.commit();
+  }
+}
 
 // ---------------------------------------------------------------------
 //  KURIR & ONGKIR (per toko)
@@ -410,7 +487,7 @@ Future<void> tambahKeKeranjang(
   final navigator = Navigator.of(context);
   final cart = CartModel.instance;
 
-  if (produk.habis) {
+  if (produk.habis || (varian != null && produk.habisVarian(varian))) {
     messenger
       ..hideCurrentSnackBar()
       ..showSnackBar(
@@ -422,11 +499,7 @@ Future<void> tambahKeKeranjang(
   var v = varian;
   var n = jumlah;
   if (v == null) {
-    final pilihan = await tampilkanFormVarian(
-      context,
-      produk,
-      maks: cart.batas(produk),
-    );
+    final pilihan = await tampilkanFormVarian(context, produk);
     if (pilihan == null) return;
     v = pilihan.varian;
     n = pilihan.jumlah;
@@ -438,7 +511,9 @@ Future<void> tambahKeKeranjang(
   if (!berhasil) {
     messenger.showSnackBar(
       SnackBar(
-        content: Text('Sudah mencapai batas ${cart.batas(produk)} per produk'),
+        content: Text(
+          'Sudah mencapai batas ${cart.batas(produk, v)} per produk',
+        ),
       ),
     );
     return;

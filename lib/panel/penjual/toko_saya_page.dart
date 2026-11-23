@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../data/keranjang_data.dart';
+import '../../data/ulasan_data.dart';
 import '../../data/umkm_data.dart';
 import '../../services/katalog_service.dart';
 import '../../services/profil_service.dart';
@@ -13,11 +14,12 @@ import 'atur_toko_page.dart';
 import 'chat_penjual_page.dart';
 import 'pesanan_masuk_page.dart';
 import 'produk_saya_page.dart';
+import 'ulasan_toko_page.dart';
 
 // =====================================================================
 //  TOKO SAYA (panel penjual)
 //  Muncul di menu untuk akun dengan peran "penjual" + umkmId.
-//  Tab: Ringkasan, Pesanan, Produk, Chat, Toko.
+//  Tab: Ringkasan, Pesanan, Produk, Chat, Ulasan, Toko.
 // =====================================================================
 
 class TokoSayaPage extends StatefulWidget {
@@ -86,6 +88,7 @@ class _TokoSayaPageState extends State<TokoSayaPage> {
             pesanan,
             chat,
             KatalogService.instance,
+            UlasanModel.instance,
           ]),
           builder: (context, _) {
             final umkm = umkmById(id);
@@ -102,6 +105,11 @@ class _TokoSayaPageState extends State<TokoSayaPage> {
                 'Chat',
                 chat.totalBelumDibaca,
               ),
+              (
+                Icons.reviews_outlined,
+                'Ulasan',
+                UlasanTokoPage.belumDibalas(id),
+              ),
               (Icons.store_mall_directory_outlined, 'Toko', 0),
             ];
 
@@ -115,6 +123,7 @@ class _TokoSayaPageState extends State<TokoSayaPage> {
               1 => PesananMasukPage(model: pesanan),
               2 => ProdukSayaPage(umkmId: id),
               3 => ChatPenjualPage(model: chat),
+              4 => UlasanTokoPage(umkmId: id),
               _ => AturTokoPage(key: ValueKey(id), umkm: umkm),
             };
 

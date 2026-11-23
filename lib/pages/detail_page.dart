@@ -1,3 +1,5 @@
+import 'umkm_page.dart';
+
 import 'package:flutter/material.dart';
 
 import '../data/dummy_data.dart' show produkById;
@@ -15,7 +17,6 @@ import '../widgets/tekan.dart';
 import '../widgets/tombol_favorit.dart';
 import '../widgets/ui_dasar.dart';
 import '../widgets/ulasan_widgets.dart' show UlasanProduk, jumlahTerjual;
-import 'app_shell.dart' show bukaJelajah;
 import 'pesan_page.dart' show bukaChat;
 import 'varian_produk.dart' show daftarVarian, judulVarian;
 
@@ -38,6 +39,7 @@ class DetailPage extends StatefulWidget {
 
 class _DetailPageState extends State<DetailPage> {
   late int _varian = 0;
+  bool _varianDipilih = false;
   int _jumlah = 1;
   bool _baruDitambah = false;
 
@@ -76,7 +78,13 @@ class _DetailPageState extends State<DetailPage> {
       builder: (context, _) {
         final p = _p;
         final lebar = context.lebarLayar >= 900;
-        final maks = CartModel.instance.batas(p);
+        // Varian awal: yang pertama masih ada stoknya.
+        if (!_varianDipilih) {
+          final d = daftarVarian(p);
+          final i = d.indexWhere((v) => !p.habisVarian(v));
+          _varian = i == -1 ? 0 : i;
+        }
+        final maks = CartModel.instance.batas(p, _v);
         if (_jumlah > maks) _jumlah = maks < 1 ? 1 : maks;
 
         final foto = _FotoAtas(produk: p, lebar: lebar);
@@ -214,17 +222,19 @@ class _DetailPageState extends State<DetailPage> {
                       vertical: 6,
                     ),
                     decoration: BoxDecoration(
-                      color: p.habis
+                      color: p.habisVarian(_v)
                           ? Colors.red.withValues(alpha: 0.1)
                           : w.hijauLatar,
                       borderRadius: BorderRadius.circular(20),
                     ),
                     child: Text(
-                      p.habis ? 'Stok habis' : 'Stok ${p.stok} ${p.satuanStok}',
+                      p.habisVarian(_v)
+                          ? 'Stok habis'
+                          : 'Stok ${p.stokVarian(_v)} ${p.satuanStok}',
                       style: Huruf.isi(
                         context,
                         11.5,
-                        warna: p.habis ? Colors.red : w.hijau,
+                        warna: p.habisVarian(_v) ? Colors.red : w.hijau,
                         tebal: FontWeight.w600,
                       ),
                     ),
@@ -261,7 +271,12 @@ class _DetailPageState extends State<DetailPage> {
                         _ChipVarian(
                           label: daftar[i].label,
                           aktif: i == _varian,
-                          onTap: () => setState(() => _varian = i),
+                          habis: p.habisVarian(daftar[i]),
+                          onTap: () => setState(() {
+                            _varian = i;
+                            _varianDipilih = true;
+                            _jumlah = 1;
+                          }),
                         ),
                     ],
                   ),
@@ -280,7 +295,7 @@ class _DetailPageState extends State<DetailPage> {
                     onKurang: _jumlah > 1
                         ? () => setState(() => _jumlah--)
                         : null,
-                    onTambah: _jumlah < maks && !p.habis
+                    onTambah: _jumlah < maks && !p.habisVarian(_v)
                         ? () => setState(() => _jumlah++)
                         : null,
                   ),
@@ -408,8 +423,8 @@ class _DetailPageState extends State<DetailPage> {
                 )
               : TombolUtama(
                   key: const ValueKey('tambah'),
-                  teks: p.habis ? 'Stok habis' : '+ Keranjang',
-                  onPressed: p.habis ? null : _tambah,
+                  teks: p.habisVarian(_v) ? 'Stok habis' : '+ Keranjang',
+                  onPressed: p.habisVarian(_v) ? null : _tambah,
                 ),
         ),
       ),
@@ -430,7 +445,6 @@ class _FotoAtas extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final w = context.wm;
     final atas = MediaQuery.paddingOf(context).top;
 
     final isi = Stack(
@@ -443,10 +457,7 @@ class _FotoAtas extends StatelessWidget {
           builder: (_, s, c) => Transform.scale(scale: s, child: c),
           child: Gambar(
             produk.gambar,
-            cadangan: Container(
-              color: w.lembut,
-              child: Icon(produk.ikon, size: 80, color: w.aksen),
-            ),
+            cadangan: FotoCadangan(ikon: produk.ikon, label: produk.kategori),
           ),
         ),
         Positioned(
@@ -507,12 +518,14 @@ class _FotoAtas extends StatelessWidget {
 class _ChipVarian extends StatelessWidget {
   final String label;
   final bool aktif;
+  final bool habis;
   final VoidCallback onTap;
 
   const _ChipVarian({
     required this.label,
     required this.aktif,
     required this.onTap,
+    this.habis = false,
   });
 
   @override
@@ -537,13 +550,16 @@ class _ChipVarian extends StatelessWidget {
               : null,
         ),
         child: Text(
-          label,
-          style: Huruf.isi(
-            context,
-            13,
-            warna: aktif ? Colors.white : w.teks,
-            tebal: FontWeight.w600,
-          ),
+          habis ? '$label • habis' : label,
+          style:
+              Huruf.isi(
+                context,
+                13,
+                warna: aktif ? Colors.white : (habis ? w.teksLembut : w.teks),
+                tebal: FontWeight.w600,
+              ).copyWith(
+                decoration: habis && !aktif ? TextDecoration.lineThrough : null,
+              ),
         ),
       ),
     );
@@ -556,92 +572,11 @@ class _KartuUmkm extends StatelessWidget {
 
   const _KartuUmkm({required this.umkm, required this.onChat});
 
-  void _profil(BuildContext context) {
-    final jumlah = produkUmkm(umkm.id).length;
-    showModalBottomSheet<void>(
-      context: context,
-      constraints: const BoxConstraints(maxWidth: 560),
-      builder: (ctx) {
-        final w = ctx.wm;
-        return SafeArea(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 0, 22, 18),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(umkm.kategori.toUpperCase(), style: Huruf.label(ctx)),
-                const SizedBox(height: 6),
-                Row(
-                  children: [
-                    Flexible(
-                      child: Text(umkm.nama, style: Huruf.judul(ctx, 24)),
-                    ),
-                    if (umkm.terverifikasi) ...[
-                      const SizedBox(width: 6),
-                      Icon(Icons.verified, color: w.hijau, size: 20),
-                    ],
-                  ],
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  [
-                    umkm.kota,
-                    if (umkm.tahunBerdiri > 0) 'Sejak ${umkm.tahunBerdiri}',
-                    '$jumlah produk terpilih',
-                  ].join('  •  '),
-                  style: Huruf.isi(ctx, 12.5, warna: w.teksLembut),
-                ),
-                const SizedBox(height: 14),
-                Text(
-                  umkm.deskripsi,
-                  style: Huruf.isi(ctx, 14, warna: w.teksLembut, tinggi: 1.5),
-                ),
-                if (umkm.pemilik.isNotEmpty) ...[
-                  const SizedBox(height: 8),
-                  Text(
-                    'Dikelola oleh ${umkm.pemilik}',
-                    style: Huruf.isi(ctx, 13, tebal: FontWeight.w600),
-                  ),
-                ],
-                const SizedBox(height: 20),
-                Row(
-                  children: [
-                    Expanded(
-                      child: TombolUtama(
-                        teks: 'Lihat produk',
-                        sekunder: true,
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          bukaJelajah(context, kategori: umkm.kategori);
-                        },
-                      ),
-                    ),
-                    const SizedBox(width: 12),
-                    Expanded(
-                      child: TombolUtama(
-                        teks: 'Chat penjual',
-                        onPressed: () {
-                          Navigator.pop(ctx);
-                          onChat();
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        );
-      },
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
     return Kartu(
-      onTap: () => _profil(context),
+      onTap: () => bukaProfilUmkm(context, umkm),
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [

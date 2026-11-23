@@ -281,7 +281,7 @@ class _BarisBarang extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.wm;
     final p = item.produk;
-    final maks = cart.batas(p);
+    final maks = cart.batas(p, item.varian);
 
     return Dismissible(
       key: ValueKey('keranjang-${item.kunci}'),
@@ -394,7 +394,7 @@ class _InfoSamping extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final v = daftarVoucher.first;
+    final v = daftarVoucher.isEmpty ? voucherBawaan.first : daftarVoucher.first;
     final kurang = v.minBelanja - cart.totalDipilih;
 
     return Column(

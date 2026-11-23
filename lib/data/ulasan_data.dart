@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 import '../pages/varian_produk.dart';
 import '../services/auth_service.dart';
 import 'dummy_data.dart';
+import 'notifikasi_data.dart';
 
 // =====================================================================
 //  DATA ULASAN & RATING PRODUK
@@ -28,6 +29,13 @@ class Ulasan {
   /// Akun penulis ulasan (null untuk ulasan contoh dan ulasan tamu).
   final String? uid;
 
+  /// Id dokumen di koleksi "ulasan" (kosong untuk ulasan contoh/tamu).
+  final String id;
+
+  /// Balasan penjual (Fase C).
+  final String balasan;
+  final DateTime? waktuBalasan;
+
   const Ulasan({
     required this.produkId,
     required this.nama,
@@ -37,7 +45,12 @@ class Ulasan {
     this.varian,
     this.noPesanan,
     this.uid,
+    this.id = '',
+    this.balasan = '',
+    this.waktuBalasan,
   });
+
+  bool get sudahDibalas => balasan.isNotEmpty;
 
   bool get dariPengguna => noPesanan != null;
 }
@@ -517,8 +530,9 @@ String? _varianContoh(int id, int urutan) {
 }
 
 /// Ulasan dari dokumen Firestore (null kalau datanya tidak lengkap).
-Ulasan? _dariMap(Map<String, dynamic> m) {
+Ulasan? _dariMap(String id, Map<String, dynamic> m) {
   final w = m['waktu'];
+  final wb = m['waktuBalasan'];
   if (m['produkId'] is! num || m['bintang'] is! num || w is! num) return null;
   return Ulasan(
     produkId: (m['produkId'] as num).toInt(),
@@ -529,6 +543,11 @@ Ulasan? _dariMap(Map<String, dynamic> m) {
     varian: m['varian'] as String?,
     noPesanan: m['noPesanan'] as String?,
     uid: m['uid'] as String?,
+    id: id,
+    balasan: '${m['balasan'] ?? ''}',
+    waktuBalasan: wb is num
+        ? DateTime.fromMillisecondsSinceEpoch(wb.toInt())
+        : null,
   );
 }
 
@@ -538,7 +557,7 @@ class UlasanModel extends ChangeNotifier {
     FirebaseFirestore.instance.collection('ulasan').snapshots().listen((s) {
       _jauh
         ..clear()
-        ..addAll(s.docs.map((d) => _dariMap(d.data())).nonNulls);
+        ..addAll(s.docs.map((d) => _dariMap(d.id, d.data())).nonNulls);
       notifyListeners();
     }, onError: (e) => debugPrint('ulasan: $e'));
   }
@@ -657,5 +676,40 @@ class UlasanModel extends ChangeNotifier {
           'umkmId': produkById(u.produkId)?.umkmId ?? '',
         })
         .catchError((e) => debugPrint('ulasan: $e'));
+  }
+
+  /// Ulasan asli pembeli untuk produk-produk satu UMKM (terbaru di atas).
+  List<Ulasan> ulasanToko(String umkmId) {
+    final hasil = _jauh
+        .where((u) => produkById(u.produkId)?.umkmId == umkmId)
+        .toList();
+    hasil.sort((a, b) => b.waktu.compareTo(a.waktu));
+    return hasil;
+  }
+
+  /// Penjual membalas ulasan. Pembeli dapat notifikasi.
+  Future<void> balas(Ulasan u, String teks) async {
+    final t = teks.trim();
+    if (u.id.isEmpty) return;
+    final sekarang = DateTime.now();
+    await FirebaseFirestore.instance.collection('ulasan').doc(u.id).update({
+      'balasan': t,
+      'waktuBalasan': sekarang.millisecondsSinceEpoch,
+    });
+    final uid = u.uid;
+    if (uid != null && t.isNotEmpty) {
+      final p = produkById(u.produkId);
+      await NotifikasiService.kirim(
+        uid,
+        Notifikasi(
+          jenis: JenisNotifikasi.ulasan,
+          judul: 'Ulasanmu dibalas',
+          isi:
+              '${p?.nama ?? 'Penjual'}: ${t.length > 90 ? '${t.substring(0, 90)}…' : t}',
+          waktu: sekarang,
+          umkmId: p?.umkmId,
+        ),
+      );
+    }
   }
 }
