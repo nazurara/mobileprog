@@ -7,6 +7,7 @@ import '../../models/product.dart';
 import '../../services/katalog_service.dart';
 import '../../theme/app_theme.dart';
 import '../../theme/responsive.dart';
+import '../../services/foto_service.dart';
 import '../../widgets/gambar.dart';
 import '../../widgets/tekan.dart';
 import '../../widgets/ui_dasar.dart';
@@ -14,7 +15,7 @@ import '../komponen_panel.dart';
 
 // =====================================================================
 //  PRODUK SAYA (penjual) / SEMUA PRODUK (admin)
-//  Ubah harga, stok, varian, foto (link), sembunyikan, tambah, hapus.
+//  Ubah harga, stok, varian, foto (galeri/link), sembunyikan, tambah, hapus.
 // =====================================================================
 
 CollectionReference<Map<String, dynamic>> get _koleksi =>
@@ -485,6 +486,9 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
         ...produk.toMap(),
         'diperbarui': FieldValue.serverTimestamp(),
       });
+      // Foto galeri lama yang sudah diganti dihapus supaya tidak menumpuk.
+      final lama = _p?.gambar ?? '';
+      if (lama != produk.gambar) FotoService.hapus(lama);
       if (!mounted) return;
       Navigator.pop(context);
       kabar(context, _p == null ? 'Produk ditambahkan' : 'Perubahan disimpan');
@@ -508,6 +512,7 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
     if (!ya) return;
     try {
       await _koleksi.doc('${p.id}').delete();
+      FotoService.hapus(p.gambar);
       if (!mounted) return;
       Navigator.pop(context);
       kabar(context, 'Produk dihapus');
@@ -579,13 +584,49 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
                       ),
                     ),
                     const SizedBox(height: 12),
-                    IsianPanel(
-                      label:
-                          'Foto (link gambar https://... atau pilih di bawah)',
-                      controller: _gambar,
-                      petunjuk: 'https://...',
-                      onUbah: (_) => setState(() {}),
+                    TombolGaleri(
+                      umkmId: _umkmId,
+                      onDapat: (f) {
+                        // Foto galeri sebelumnya yang belum disimpan dibuang.
+                        final tadi = _gambar.text.trim();
+                        if (tadi != (_p?.gambar ?? '')) FotoService.hapus(tadi);
+                        setState(() => _gambar.text = f);
+                      },
                     ),
+                    const SizedBox(height: 12),
+                    if (FotoService.dariGaleri(_gambar.text.trim()))
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 14),
+                        child: Row(
+                          children: [
+                            Icon(Icons.check_circle, color: w.hijau, size: 18),
+                            const SizedBox(width: 6),
+                            Expanded(
+                              child: Text(
+                                'Memakai foto dari galeri',
+                                style: Huruf.isi(context, 13, warna: w.hijau),
+                              ),
+                            ),
+                            TextButton(
+                              onPressed: () {
+                                final tadi = _gambar.text.trim();
+                                if (tadi != (_p?.gambar ?? '')) {
+                                  FotoService.hapus(tadi);
+                                }
+                                setState(() => _gambar.clear());
+                              },
+                              child: const Text('Hapus foto'),
+                            ),
+                          ],
+                        ),
+                      )
+                    else
+                      IsianPanel(
+                        label: 'Atau tempel link gambar (https://...)',
+                        controller: _gambar,
+                        petunjuk: 'https://...',
+                        onUbah: (_) => setState(() {}),
+                      ),
                     Wrap(
                       spacing: 8,
                       runSpacing: 8,

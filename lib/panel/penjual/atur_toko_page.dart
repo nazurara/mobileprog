@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../services/foto_service.dart';
 import '../../data/dummy_data.dart' show daftarKategori;
 import '../../models/umkm.dart';
 import '../../theme/app_theme.dart';
@@ -150,6 +151,8 @@ class _AturTokoPageState extends State<AturTokoPage> {
           .collection('umkm')
           .doc(id)
           .set(data, SetOptions(merge: true));
+      final lama = _u?.foto ?? '';
+      if (lama != data['foto']) FotoService.hapus(lama);
       if (!mounted) return;
       setState(() => _menyimpan = false);
       kabar(context, 'Profil toko disimpan');
@@ -217,11 +220,45 @@ class _AturTokoPageState extends State<AturTokoPage> {
           ),
           IsianPanel(label: 'Pemilik / pengelola', controller: _pemilik),
           IsianPanel(label: 'Cerita toko', controller: _deskripsi, baris: 3),
-          IsianPanel(
-            label: 'Foto toko (link https://... atau path asset)',
-            controller: _foto,
-            onUbah: (_) => setState(() {}),
+          TombolGaleri(
+            umkmId: _u?.id ?? _buatId(_nama.text),
+            onDapat: (f) {
+              final tadi = _foto.text.trim();
+              if (tadi != (_u?.foto ?? '')) FotoService.hapus(tadi);
+              setState(() => _foto.text = f);
+            },
           ),
+          const SizedBox(height: 12),
+          if (FotoService.dariGaleri(_foto.text.trim()))
+            Padding(
+              padding: const EdgeInsets.only(bottom: 14),
+              child: Row(
+                children: [
+                  Icon(Icons.check_circle, color: w.hijau, size: 18),
+                  const SizedBox(width: 6),
+                  Expanded(
+                    child: Text(
+                      'Memakai foto dari galeri',
+                      style: Huruf.isi(context, 13, warna: w.hijau),
+                    ),
+                  ),
+                  TextButton(
+                    onPressed: () {
+                      final tadi = _foto.text.trim();
+                      if (tadi != (_u?.foto ?? '')) FotoService.hapus(tadi);
+                      setState(() => _foto.clear());
+                    },
+                    child: const Text('Hapus foto'),
+                  ),
+                ],
+              ),
+            )
+          else
+            IsianPanel(
+              label: 'Atau tempel link foto toko (https://...)',
+              controller: _foto,
+              onUbah: (_) => setState(() {}),
+            ),
           if (widget.admin) ...[
             Text(
               'Kategori',

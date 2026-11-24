@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../services/foto_service.dart';
 import '../theme/app_theme.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
@@ -349,4 +350,52 @@ Future<bool> konfirmasi(
     ),
   );
   return hasil == true;
+}
+
+/// Tombol "Pilih dari galeri": membuka galeri HP/laptop, mengecilkan foto,
+/// mengunggahnya, lalu memberi hasil "foto:{id}" lewat [onDapat].
+class TombolGaleri extends StatefulWidget {
+  final String umkmId;
+  final ValueChanged<String> onDapat;
+
+  const TombolGaleri({super.key, required this.umkmId, required this.onDapat});
+
+  @override
+  State<TombolGaleri> createState() => _TombolGaleriState();
+}
+
+class _TombolGaleriState extends State<TombolGaleri> {
+  bool _mengunggah = false;
+
+  Future<void> _pilih() async {
+    setState(() => _mengunggah = true);
+    try {
+      final hasil = await FotoService.pilihDanUnggah(umkmId: widget.umkmId);
+      if (hasil != null) {
+        widget.onDapat(hasil);
+        if (mounted) kabar(context, 'Foto diunggah');
+      }
+    } on FotoTerlaluBesar {
+      if (mounted) kabar(context, 'Foto terlalu besar. Coba foto lain.');
+    } catch (e) {
+      debugPrint('galeri: $e');
+      if (mounted) {
+        kabar(context, 'Gagal mengunggah foto. Periksa koneksi & peran akun.');
+      }
+    } finally {
+      if (mounted) setState(() => _mengunggah = false);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return TombolUtama(
+      teks: _mengunggah ? 'Mengunggah foto…' : 'Pilih dari galeri',
+      ikon: Icons.photo_library_outlined,
+      sekunder: true,
+      tinggi: 48,
+      memuat: _mengunggah,
+      onPressed: _mengunggah ? null : _pilih,
+    );
+  }
 }

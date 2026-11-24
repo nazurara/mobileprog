@@ -1,9 +1,10 @@
 import 'package:flutter/material.dart';
 
+import '../services/foto_service.dart';
 import '../theme/app_theme.dart';
 
-/// Menampilkan gambar dari asset ("assets/images/...") ATAU dari internet
-/// ("https://..."). Foto yang nanti diunggah penjual akan berupa URL.
+/// Menampilkan gambar dari asset ("assets/images/..."), dari internet
+/// ("https://..."), atau foto galeri penjual ("foto:{id}", lihat FotoService).
 class Gambar extends StatelessWidget {
   final String sumber;
   final BoxFit fit;
@@ -19,6 +20,27 @@ class Gambar extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (sumber.isEmpty) return cadangan;
+    if (FotoService.dariGaleri(sumber)) {
+      return FutureBuilder(
+        future: FotoService.muat(sumber),
+        builder: (context, snap) {
+          final bytes = snap.data;
+          if (bytes == null) {
+            return snap.connectionState == ConnectionState.done
+                ? cadangan
+                : ColoredBox(color: Colors.black.withValues(alpha: 0.04));
+          }
+          return Image.memory(
+            bytes,
+            fit: fit,
+            width: double.infinity,
+            height: double.infinity,
+            gaplessPlayback: true,
+            errorBuilder: (_, _, _) => cadangan,
+          );
+        },
+      );
+    }
     if (sumber.startsWith('http')) {
       return Image.network(
         sumber,
