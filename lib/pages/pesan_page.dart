@@ -1,3 +1,5 @@
+import 'umkm_page.dart' show LogoToko;
+
 import 'package:flutter/material.dart';
 
 import '../data/chat_data.dart';
@@ -8,7 +10,6 @@ import '../models/umkm.dart';
 import '../services/katalog_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
-import '../widgets/gambar.dart';
 import '../widgets/minta_masuk.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
@@ -274,20 +275,7 @@ class _BarisChat extends StatelessWidget {
       onTap: () => bukaChat(context, umkm),
       child: Row(
         children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: SizedBox(
-              width: 56,
-              height: 56,
-              child: Gambar(
-                umkm.foto,
-                cadangan: Container(
-                  color: w.lembut,
-                  child: Icon(Icons.storefront_outlined, color: w.aksen),
-                ),
-              ),
-            ),
-          ),
+          LogoToko(umkm: umkm, ukuran: 56, bingkai: false),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

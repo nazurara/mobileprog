@@ -69,6 +69,10 @@ class Product {
   /// Urutan tampil (kecil = lebih dulu).
   final int urutan;
 
+  /// Terjual lewat aplikasi (semua pembeli), ditambah saat penjual
+  /// mengonfirmasi pesanan.
+  final int terjual;
+
   const Product({
     required this.id,
     required this.nama,
@@ -88,6 +92,7 @@ class Product {
     this.aktif = true,
     this.unggulan = false,
     this.urutan = 0,
+    this.terjual = 0,
   });
 
   /// Contoh: 38000 -> "Rp38.000" (tanpa spasi, sesuai desain).
@@ -162,6 +167,7 @@ class Product {
       aktif: m['aktif'] != false,
       unggulan: m['unggulan'] == true,
       urutan: n('urutan'),
+      terjual: n('terjual'),
     );
   }
 
@@ -184,6 +190,7 @@ class Product {
     'aktif': aktif,
     'unggulan': unggulan,
     'urutan': urutan,
+    'terjual': terjual,
   };
 }
 

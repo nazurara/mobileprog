@@ -10,11 +10,16 @@ import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
+import '../data/umkm_data.dart';
+import '../panel/penjual/atur_toko_page.dart' show AturTokoPage;
+import '../services/katalog_service.dart';
+import '../widgets/ulasan_widgets.dart' show jumlahTerjual;
 import 'akun_pages.dart';
-import 'app_shell.dart' show TabToko, bukaTab;
+import 'app_shell.dart' show TabToko, bukaTab, tabToko;
 import 'login_page.dart';
 import 'pesan_page.dart' show bukaPesan;
 import 'riwayat_pesanan_page.dart';
+import 'umkm_page.dart' show LogoToko, bukaProfilUmkm;
 
 // =====================================================================
 //  PROFIL
@@ -44,21 +49,46 @@ class ProfilPage extends StatelessWidget {
           ChatModel.instance,
           UlasanModel.instance,
           TemaModel.instance,
+          KatalogService.instance,
+          VoucherService.instance,
         ]),
         builder: (context, _) {
           final lebar = !context.diHp;
           final tepi = context.tepi;
+          final profil = ProfilService.instance;
+          final login = AuthService.instance.sudahLogin;
+          final peran = !login
+              ? _Peran.pembeli
+              : profil.adalahAdmin
+              ? _Peran.admin
+              : profil.adalahPenjual
+              ? _Peran.penjual
+              : _Peran.pembeli;
 
           final isi = Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const _PesananAmbo(),
-              const SizedBox(height: 20),
-              const _PilihTema(),
+              ...switch (peran) {
+                _Peran.pembeli => const [
+                  _PesananAmbo(),
+                  SizedBox(height: 20),
+                  _PilihTema(),
+                  SizedBox(height: 14),
+                  _PintasanPesan(),
+                ],
+                _Peran.penjual => const [
+                  _KartuTokoSaya(),
+                  SizedBox(height: 20),
+                  _PilihTema(),
+                ],
+                _Peran.admin => const [
+                  _KartuAdmin(),
+                  SizedBox(height: 20),
+                  _PilihTema(),
+                ],
+              },
               const SizedBox(height: 14),
-              const _PintasanPesan(),
-              const SizedBox(height: 14),
-              const _DaftarMenu(),
+              _DaftarMenu(peran: peran),
               const SizedBox(height: 30),
               Text(
                 'Dari ranah, untuk sanak.',
@@ -90,7 +120,11 @@ class ProfilPage extends StatelessWidget {
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.stretch,
                         children: [
-                          const _Statistik(),
+                          switch (peran) {
+                            _Peran.pembeli => const _Statistik(),
+                            _Peran.penjual => const _StatistikPenjual(),
+                            _Peran.admin => const _StatistikAdmin(),
+                          },
                           const SizedBox(height: 22),
                           isi,
                         ],
@@ -552,7 +586,9 @@ class _PintasanPesan extends StatelessWidget {
 // ---------------------------------------------------------------------
 
 class _DaftarMenu extends StatelessWidget {
-  const _DaftarMenu();
+  final _Peran peran;
+
+  const _DaftarMenu({this.peran = _Peran.pembeli});
 
   Future<void> _keluar(BuildContext context) async {
     final ya = await showDialog<bool>(
@@ -659,6 +695,38 @@ class _DaftarMenu extends StatelessWidget {
   }
 
   void _bantuan(BuildContext context) {
+    const tanyaPenjual = [
+      (
+        'Bagaimana memproses pesanan?',
+        'Buka menu Toko > Pesanan. Pesanan yang sudah dibayar: ketuk "Konfirmasi & kemas" (stok berkurang otomatis), lalu "Kirim" dan isi nomor resi.',
+      ),
+      (
+        'Bagaimana mengganti foto produk?',
+        'Toko > Produk > pilih produk > "Pilih dari galeri". Foto dikecilkan otomatis sebelum diunggah.',
+      ),
+      (
+        'Bagaimana mengubah lokasi toko offline?',
+        'Profil > "Atur profil & lokasi toko", isi alamat dan jam buka, lalu ketuk peta di titik toko.',
+      ),
+      (
+        'Pembeli membatalkan pesanan, stok bagaimana?',
+        'Kalau pesanan sudah dikemas lalu dibatalkan, stok dikembalikan otomatis saat panel Toko dibuka.',
+      ),
+    ];
+    const tanyaAdmin = [
+      (
+        'Bagaimana menjadikan akun sebagai penjual?',
+        'Admin > Akun, pilih akun, ubah peran ke Penjual dan pilih UMKM-nya. Akun muncul setelah pemiliknya masuk sekali.',
+      ),
+      (
+        'Bagaimana menyembunyikan toko atau produk?',
+        'Admin > UMKM atau Admin > Produk, lalu matikan "Tampil di aplikasi".',
+      ),
+      (
+        'Bagaimana membuat voucher?',
+        'Admin > Voucher > "Voucher baru". Voucher yang dimatikan tidak bisa dipakai di checkout.',
+      ),
+    ];
     const tanya = [
       (
         'Siapa saja penjual di Warung Minang?',
@@ -689,9 +757,17 @@ class _DaftarMenu extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text('Bantuan sanak', style: Huruf.judul(ctx, 22)),
+                Text(switch (peran) {
+                  _Peran.penjual => 'Bantuan penjual',
+                  _Peran.admin => 'Bantuan admin',
+                  _Peran.pembeli => 'Bantuan sanak',
+                }, style: Huruf.judul(ctx, 22)),
                 const SizedBox(height: 8),
-                for (final t in tanya)
+                for (final t in switch (peran) {
+                  _Peran.penjual => tanyaPenjual,
+                  _Peran.admin => tanyaAdmin,
+                  _Peran.pembeli => tanya,
+                })
                   Theme(
                     data: Theme.of(ctx)
                         .copyWith(dividerColor: Colors.transparent),
@@ -729,8 +805,9 @@ class _DaftarMenu extends StatelessWidget {
     final login = AuthService.instance.sudahLogin;
     final profil = ProfilService.instance;
 
+    final pembeli = peran == _Peran.pembeli;
     final menu = <Widget>[
-      if (login)
+      if (login && pembeli)
         _Menu(
           ikon: Icons.location_on_outlined,
           judul: 'Alamat tersimpan',
@@ -740,12 +817,13 @@ class _DaftarMenu extends StatelessWidget {
             MaterialPageRoute(builder: (_) => const AlamatSayaPage()),
           ),
         ),
-      _Menu(
-        ikon: Icons.confirmation_number_outlined,
-        judul: 'Voucher ambo',
-        ket: '${daftarVoucher.length} tersedia',
-        onTap: () => _voucher(context),
-      ),
+      if (pembeli)
+        _Menu(
+          ikon: Icons.confirmation_number_outlined,
+          judul: 'Voucher ambo',
+          ket: '${daftarVoucher.length} tersedia',
+          onTap: () => _voucher(context),
+        ),
       if (login)
         _Menu(
           ikon: Icons.verified_user_outlined,
@@ -757,7 +835,7 @@ class _DaftarMenu extends StatelessWidget {
         ),
       _Menu(
         ikon: Icons.help_outline_rounded,
-        judul: 'Bantuan sanak',
+        judul: pembeli ? 'Bantuan sanak' : 'Bantuan',
         onTap: () => _bantuan(context),
       ),
       if (login)
@@ -822,6 +900,259 @@ class _Menu extends StatelessWidget {
             Text(ket!, style: Huruf.isi(context, 12, warna: w.teksLembut)),
           const SizedBox(width: 6),
           Icon(Icons.chevron_right_rounded, color: w.teksLembut),
+        ],
+      ),
+    );
+  }
+}
+
+enum _Peran { pembeli, penjual, admin }
+
+/// Satu kotak angka di kartu statistik.
+Widget _kolomAngka(BuildContext context, String nilai, String label) {
+  final w = context.wm;
+  return Expanded(
+    child: Column(
+      children: [
+        Text(nilai, style: Huruf.judul(context, 24, warna: w.aksen)),
+        const SizedBox(height: 2),
+        Text(
+          label,
+          textAlign: TextAlign.center,
+          style: Huruf.isi(context, 12, warna: w.teksLembut),
+        ),
+      ],
+    ),
+  );
+}
+
+Widget _kotakStatistik(BuildContext context, List<Widget> anak) {
+  final w = context.wm;
+  return Container(
+    padding: const EdgeInsets.symmetric(vertical: 20),
+    decoration: BoxDecoration(
+      color: w.kartu,
+      borderRadius: BorderRadius.circular(24),
+      border: Border.all(color: w.garis),
+      boxShadow: [
+        BoxShadow(
+          color: Colors.black.withValues(alpha: 0.08),
+          blurRadius: 20,
+          offset: const Offset(0, 8),
+        ),
+      ],
+    ),
+    child: Row(children: anak),
+  );
+}
+
+class _StatistikPenjual extends StatelessWidget {
+  const _StatistikPenjual();
+
+  @override
+  Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
+    final id = ProfilService.instance.umkmId ?? '';
+    final produk = produkUmkm(id);
+    var n = 0;
+    var bintang = 0.0;
+    var terjual = 0;
+    for (final p in produk) {
+      final j = UlasanModel.instance.jumlah(p.id);
+      n += j;
+      bintang += UlasanModel.instance.rata(p.id) * j;
+      terjual += jumlahTerjual(p.id);
+    }
+    return _kotakStatistik(context, [
+      _kolomAngka(context, '${produk.length}', 'Produk'),
+      _kolomAngka(
+        context,
+        n == 0 ? '-' : (bintang / n).toStringAsFixed(1).replaceAll('.', ','),
+        'Rating toko',
+      ),
+      _kolomAngka(context, '$terjual', 'Terjual'),
+    ]);
+  }
+}
+
+class _StatistikAdmin extends StatelessWidget {
+  const _StatistikAdmin();
+
+  @override
+  Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
+    final k = KatalogService.instance;
+    return _kotakStatistik(context, [
+      _kolomAngka(context, '${k.umkm.length}', 'UMKM aktif'),
+      _kolomAngka(
+        context,
+        '${k.semuaProduk.where((p) => p.aktif).length}',
+        'Produk tampil',
+      ),
+      _kolomAngka(context, '${daftarVoucher.length}', 'Voucher aktif'),
+    ]);
+  }
+}
+
+/// Tombol baris dengan ikon untuk kartu toko/admin.
+class _AksiBaris extends StatelessWidget {
+  final IconData ikon;
+  final String teks;
+  final VoidCallback onTap;
+
+  const _AksiBaris({
+    required this.ikon,
+    required this.teks,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Tekan(
+      onTap: onTap,
+      skalaTekan: 0.98,
+      child: Container(
+        margin: const EdgeInsets.only(top: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 13),
+        decoration: BoxDecoration(
+          color: w.lembut,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Icon(ikon, size: 20, color: w.aksen),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Text(
+                teks,
+                style: Huruf.isi(context, 14, tebal: FontWeight.w600),
+              ),
+            ),
+            Icon(Icons.chevron_right_rounded, color: w.teksLembut),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _KartuTokoSaya extends StatelessWidget {
+  const _KartuTokoSaya();
+
+  @override
+  Widget build(BuildContext context) {
+    Penyegar.ikuti(context);
+    final w = context.wm;
+    final id = ProfilService.instance.umkmId;
+    if (id == null) {
+      return Kartu(
+        child: Text(
+          'Akun ini belum dihubungkan ke UMKM. Minta admin memilih tokonya '
+          'di Admin > Akun.',
+          style: Huruf.isi(context, 13.5, warna: w.teksLembut, tinggi: 1.5),
+        ),
+      );
+    }
+    final umkm = umkmById(id);
+    return Kartu(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              LogoToko(umkm: umkm, ukuran: 58, bingkai: false),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('TOKO SAYA', style: Huruf.label(context)),
+                    const SizedBox(height: 2),
+                    Text(umkm.nama, style: Huruf.judul(context, 20)),
+                    Text(
+                      '${umkm.kategori} • ${umkm.kota}',
+                      style: Huruf.isi(context, 12.5, warna: w.teksLembut),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _AksiBaris(
+            ikon: Icons.space_dashboard_outlined,
+            teks: 'Buka panel Toko',
+            onTap: () => tabToko.value = TabToko.panel,
+          ),
+          _AksiBaris(
+            ikon: Icons.storefront_outlined,
+            teks: 'Lihat toko seperti pembeli',
+            onTap: () => bukaProfilUmkm(context, umkm),
+          ),
+          _AksiBaris(
+            ikon: Icons.edit_location_alt_outlined,
+            teks: 'Atur profil & lokasi toko',
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute<void>(
+                builder: (_) => AturTokoPage(umkm: umkm, halamanSendiri: true),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KartuAdmin extends StatelessWidget {
+  const _KartuAdmin();
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Kartu(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: w.lembut,
+                  shape: BoxShape.circle,
+                ),
+                child: Icon(
+                  Icons.admin_panel_settings_outlined,
+                  color: w.aksen,
+                  size: 28,
+                ),
+              ),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('PENGELOLA', style: Huruf.label(context)),
+                    const SizedBox(height: 2),
+                    Text('Warung Minang', style: Huruf.judul(context, 20)),
+                    Text(
+                      'Kurasi UMKM, produk, akun, dan voucher',
+                      style: Huruf.isi(context, 12.5, warna: w.teksLembut),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          _AksiBaris(
+            ikon: Icons.space_dashboard_outlined,
+            teks: 'Buka panel Admin',
+            onTap: () => tabToko.value = TabToko.panel,
+          ),
         ],
       ),
     );

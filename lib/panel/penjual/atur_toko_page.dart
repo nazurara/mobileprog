@@ -1,6 +1,7 @@
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:flutter/material.dart';
 
+import '../../widgets/peta.dart';
 import '../../services/foto_service.dart';
 import '../../data/dummy_data.dart' show daftarKategori;
 import '../../models/umkm.dart';
@@ -78,6 +79,12 @@ class _AturTokoPageState extends State<AturTokoPage> {
   );
   late final _deskripsi = TextEditingController(text: _u?.deskripsi);
   late final _foto = TextEditingController(text: _u?.foto);
+  late final _logo = TextEditingController(text: _u?.logo);
+  late final _alamatToko = TextEditingController(text: _u?.alamatToko);
+  late final _jamBuka = TextEditingController(text: _u?.jamBuka);
+  late LatLng? _titik = _u?.punyaLokasi == true
+      ? LatLng(_u!.lat!, _u.lng!)
+      : null;
   late final _sapaan = TextEditingController(text: _u?.pesanOtomatis);
   late final _urutan = TextEditingController(text: '${_u?.urutan ?? 0}');
   late final List<_BarisTanya> _tanya = [
@@ -98,6 +105,9 @@ class _AturTokoPageState extends State<AturTokoPage> {
       _tahun,
       _deskripsi,
       _foto,
+      _logo,
+      _alamatToko,
+      _jamBuka,
       _sapaan,
       _urutan,
     ]) {
@@ -133,6 +143,11 @@ class _AturTokoPageState extends State<AturTokoPage> {
       'tahunBerdiri': bacaAngka(_tahun.text),
       'deskripsi': _deskripsi.text.trim(),
       'foto': _foto.text.trim(),
+      'logo': _logo.text.trim(),
+      'alamatToko': _alamatToko.text.trim(),
+      'jamBuka': _jamBuka.text.trim(),
+      if (_titik != null) 'lat': _titik!.latitude,
+      if (_titik != null) 'lng': _titik!.longitude,
       'pesanOtomatis': _sapaan.text.trim(),
       'tanyaJawab': tanya.map((t) => t.toMap()).toList(),
       'diperbarui': FieldValue.serverTimestamp(),
@@ -153,6 +168,8 @@ class _AturTokoPageState extends State<AturTokoPage> {
           .set(data, SetOptions(merge: true));
       final lama = _u?.foto ?? '';
       if (lama != data['foto']) FotoService.hapus(lama);
+      final logoLama = _u?.logo ?? '';
+      if (logoLama != data['logo']) FotoService.hapus(logoLama);
       if (!mounted) return;
       setState(() => _menyimpan = false);
       kabar(context, 'Profil toko disimpan');
@@ -259,6 +276,57 @@ class _AturTokoPageState extends State<AturTokoPage> {
               controller: _foto,
               onUbah: (_) => setState(() {}),
             ),
+          _BagianLogo(
+            logo: _logo,
+            umkmId: _u?.id ?? _buatId(_nama.text),
+            logoTersimpan: _u?.logo ?? '',
+            onUbah: () => setState(() {}),
+          ),
+          const SizedBox(height: 18),
+          Text('Lokasi toko offline', style: Huruf.judul(context, 18)),
+          const SizedBox(height: 10),
+          IsianPanel(
+            label: 'Alamat toko',
+            controller: _alamatToko,
+            petunjuk: 'Jl. ..., Kota, Sumatera Barat',
+            baris: 2,
+          ),
+          IsianPanel(
+            label: 'Jam buka',
+            controller: _jamBuka,
+            petunjuk: 'mis. Setiap hari, 08.00–20.00',
+          ),
+          Text(
+            _titik == null
+                ? 'Ketuk peta untuk menandai lokasi toko'
+                : 'Titik toko: ${_titik!.latitude.toStringAsFixed(5)}, '
+                      '${_titik!.longitude.toStringAsFixed(5)} • ketuk untuk memindahkan',
+            style: Huruf.isi(context, 12.5, tebal: FontWeight.w700),
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(20),
+            child: SizedBox(
+              height: 260,
+              child: PetaDasar(
+                pusat: _titik ?? pusatSumbar,
+                zoom: _titik == null ? 8 : 15,
+                onKetuk: (t) => setState(() => _titik = t),
+                lapisan: [
+                  if (_titik != null)
+                    MarkerLayer(
+                      markers: [
+                        markerPin(
+                          _titik!,
+                          const PinPeta(ikon: Icons.storefront_rounded),
+                        ),
+                      ],
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 18),
           if (widget.admin) ...[
             Text(
               'Kategori',
@@ -406,6 +474,83 @@ class _AturTokoPageState extends State<AturTokoPage> {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Foto profil (logo) toko: pratinjau bulat + pilih dari galeri / link.
+class _BagianLogo extends StatelessWidget {
+  final TextEditingController logo;
+  final String umkmId;
+  final String logoTersimpan;
+  final VoidCallback onUbah;
+
+  const _BagianLogo({
+    required this.logo,
+    required this.umkmId,
+    required this.logoTersimpan,
+    required this.onUbah,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final sekarang = logo.text.trim();
+    return Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        children: [
+          Container(
+            width: 72,
+            height: 72,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              border: Border.all(color: w.garis, width: 2),
+            ),
+            child: ClipOval(
+              child: Gambar(
+                sekarang,
+                cadangan: Container(
+                  color: w.lembut,
+                  child: Icon(Icons.storefront_outlined, color: w.aksen),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 14),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'Foto profil toko',
+                  style: Huruf.isi(context, 13, tebal: FontWeight.w700),
+                ),
+                const SizedBox(height: 6),
+                TombolGaleri(
+                  umkmId: umkmId,
+                  onDapat: (f) {
+                    if (sekarang != logoTersimpan) FotoService.hapus(sekarang);
+                    logo.text = f;
+                    onUbah();
+                  },
+                ),
+                if (sekarang.isNotEmpty)
+                  TextButton(
+                    onPressed: () {
+                      if (sekarang != logoTersimpan) {
+                        FotoService.hapus(sekarang);
+                      }
+                      logo.clear();
+                      onUbah();
+                    },
+                    child: const Text('Hapus foto profil'),
+                  ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }

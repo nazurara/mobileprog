@@ -1,4 +1,3 @@
-import '../widgets/gambar.dart';
 import 'umkm_page.dart';
 
 import 'package:flutter/material.dart';
@@ -540,20 +539,7 @@ class _KartuUmkm extends StatelessWidget {
           ),
           child: Row(
             children: [
-              ClipRRect(
-                borderRadius: BorderRadius.circular(16),
-                child: SizedBox(
-                  width: 52,
-                  height: 52,
-                  child: Gambar(
-                    umkm.foto,
-                    cadangan: Container(
-                      color: w.lembut,
-                      child: Icon(Icons.storefront_outlined, color: w.aksen),
-                    ),
-                  ),
-                ),
-              ),
+              LogoToko(umkm: umkm, ukuran: 52, bingkai: false),
               const SizedBox(width: 14),
               Expanded(
                 child: Column(

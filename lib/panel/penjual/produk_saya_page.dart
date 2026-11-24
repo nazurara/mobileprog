@@ -478,6 +478,7 @@ class _ProdukFormPageState extends State<ProdukFormPage> {
       aktif: _aktif,
       unggulan: _unggulan,
       urutan: _p?.urutan ?? id,
+      terjual: _p?.terjual ?? 0,
     );
 
     setState(() => _menyimpan = true);

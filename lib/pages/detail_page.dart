@@ -580,15 +580,7 @@ class _KartuUmkm extends StatelessWidget {
       padding: const EdgeInsets.all(14),
       child: Row(
         children: [
-          Container(
-            width: 48,
-            height: 48,
-            decoration: BoxDecoration(
-              color: w.lembut,
-              borderRadius: BorderRadius.circular(14),
-            ),
-            child: Icon(Icons.storefront_outlined, color: w.aksen),
-          ),
+          LogoToko(umkm: umkm, ukuran: 48, bingkai: false),
           const SizedBox(width: 14),
           Expanded(
             child: Column(

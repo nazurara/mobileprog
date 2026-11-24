@@ -415,6 +415,9 @@ class PesananService {
       if (produk == null) continue;
       final ref = db.collection('produk').doc('${e.key}');
       int aman(int n) => n < 0 ? 0 : n;
+      // Konfirmasi (-1) menambah "terjual"; pembatalan (+1) menguranginya.
+      final jumlahBarang = e.value.fold<int>(0, (s, b) => s + b.jumlah);
+      final terjual = FieldValue.increment(-tanda * jumlahBarang);
       if (produk.stokPerVarian) {
         final ubah = <String, int>{};
         for (final b in e.value) {
@@ -427,12 +430,20 @@ class PesananService {
         batch.update(ref, {
           'varian': varianBaru.map((v) => v.toMap()).toList(),
           'stok': varianBaru.fold<int>(0, (s, v) => s + (v.stok ?? 0)),
+          'terjual': terjual,
         });
       } else {
-        final total = e.value.fold<int>(0, (s, b) => s + b.jumlah);
-        batch.update(ref, {'stok': aman(produk.stok + tanda * total)});
+        batch.update(ref, {
+          'stok': aman(produk.stok + tanda * jumlahBarang),
+          'terjual': terjual,
+        });
       }
     }
+    // Total terjual toko (tampil di profil UMKM untuk semua pembeli).
+    final semua = p.barang.fold<int>(0, (s, b) => s + b.jumlah);
+    batch.update(db.collection('umkm').doc(p.umkmId), {
+      'terjual': FieldValue.increment(-tanda * semua),
+    });
   }
 
   /// Membatalkan pesanan (oleh pembeli, penjual, atau admin).

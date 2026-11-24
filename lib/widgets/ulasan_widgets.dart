@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../data/dummy_data.dart' show produkById;
 import '../data/ulasan_data.dart';
 import '../pages/keranjang_page.dart';
 import '../theme/app_theme.dart';
@@ -48,17 +49,10 @@ String _tglPendek(DateTime d) {
   return '${d.day} ${bulan[d.month - 1]} ${d.year}';
 }
 
-/// Jumlah terjual = angka awal + barang di pesanan yang tidak dibatalkan.
-int jumlahTerjual(int produkId) {
-  var n = UlasanModel.instance.terjualDasar(produkId);
-  for (final p in PesananModel.instance.daftar) {
-    if (p.status == StatusPesanan.dibatalkan) continue;
-    for (final b in p.barang) {
-      if (b.produk.id == produkId) n += b.jumlah;
-    }
-  }
-  return n;
-}
+/// Jumlah terjual = angka awal + terjual lewat aplikasi (semua pembeli).
+int jumlahTerjual(int produkId) =>
+    UlasanModel.instance.terjualDasar(produkId) +
+    (produkById(produkId)?.terjual ?? 0);
 
 // ---------------------------------------------------------------------
 //  BARIS BINTANG

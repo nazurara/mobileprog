@@ -8,6 +8,7 @@ import '../services/katalog_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import '../widgets/gambar.dart';
+import '../widgets/peta.dart';
 import '../widgets/kartu_produk.dart' show KartuProduk, angkaKoma;
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
@@ -161,6 +162,16 @@ class UmkmPage extends StatelessWidget {
                     },
                   ),
                 ),
+              if (umkm.punyaLokasi || umkm.alamatToko.isNotEmpty)
+                SliverToBoxAdapter(
+                  child: BatasLebar(
+                    maks: 1100,
+                    child: Padding(
+                      padding: EdgeInsets.fromLTRB(tepi, 28, tepi, 0),
+                      child: MunculPelan(child: _LokasiToko(umkm: umkm)),
+                    ),
+                  ),
+                ),
               if (umkm.tanyaJawab.isNotEmpty)
                 SliverToBoxAdapter(
                   child: BatasLebar(
@@ -252,35 +263,45 @@ class _Sampul extends StatelessWidget {
               maks: 1100,
               child: Padding(
                 padding: EdgeInsets.symmetric(horizontal: context.tepi),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    Text(
-                      '${umkm.kategori} • ${umkm.kota}'.toUpperCase(),
-                      style: Huruf.label(context).copyWith(color: WM.emasMuda),
-                    ),
-                    const SizedBox(height: 6),
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            umkm.nama,
-                            style: Huruf.judul(
-                              context,
-                              context.diHp ? 28 : 34,
-                              warna: Colors.white,
-                            ),
+                    LogoToko(umkm: umkm, ukuran: context.diHp ? 68 : 84),
+                    const SizedBox(width: 14),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            '${umkm.kategori} • ${umkm.kota}'.toUpperCase(),
+                            style: Huruf.label(context)
+                                .copyWith(color: WM.emasMuda),
                           ),
-                        ),
-                        if (umkm.terverifikasi) ...[
-                          const SizedBox(width: 8),
-                          const Icon(
-                            Icons.verified,
-                            color: Colors.white,
-                            size: 22,
+                          const SizedBox(height: 6),
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  umkm.nama,
+                                  style: Huruf.judul(
+                                    context,
+                                    context.diHp ? 28 : 34,
+                                    warna: Colors.white,
+                                  ),
+                                ),
+                              ),
+                              if (umkm.terverifikasi) ...[
+                                const SizedBox(width: 8),
+                                const Icon(
+                                  Icons.verified,
+                                  color: Colors.white,
+                                  size: 22,
+                                ),
+                              ],
+                            ],
                           ),
                         ],
-                      ],
+                      ),
                     ),
                   ],
                 ),
@@ -504,6 +525,232 @@ class _TanyaJawab extends StatelessWidget {
                 tebal: FontWeight.w700,
               ),
             ),
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Foto profil toko (bulat). Kalau belum ada, inisial nama toko.
+class LogoToko extends StatelessWidget {
+  final Umkm umkm;
+  final double ukuran;
+  final bool bingkai;
+
+  const LogoToko({
+    super.key,
+    required this.umkm,
+    this.ukuran = 56,
+    this.bingkai = true,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final inisial = umkm.nama
+        .split(' ')
+        .where((k) => k.isNotEmpty)
+        .take(2)
+        .map((k) => k[0].toUpperCase())
+        .join();
+    return Container(
+      width: ukuran,
+      height: ukuran,
+      padding: EdgeInsets.all(bingkai ? 3 : 0),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        shape: BoxShape.circle,
+        boxShadow: bingkai
+            ? [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ]
+            : null,
+      ),
+      child: ClipOval(
+        child: Gambar(
+          umkm.logo,
+          cadangan: Container(
+            color: w.aksen,
+            alignment: Alignment.center,
+            child: Text(
+              inisial.isEmpty ? '?' : inisial,
+              style: Huruf.judul(context, ukuran * 0.36, warna: Colors.white),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Lokasi toko offline: peta kecil + alamat + jam buka.
+class _LokasiToko extends StatelessWidget {
+  final Umkm umkm;
+
+  const _LokasiToko({required this.umkm});
+
+  void _petaBesar(BuildContext context) {
+    final titik = LatLng(umkm.lat!, umkm.lng!);
+    Navigator.push(
+      context,
+      MaterialPageRoute<void>(
+        builder: (_) => Scaffold(
+          appBar: AppBar(title: Text('Lokasi ${umkm.nama}')),
+          body: PetaDasar(
+            pusat: titik,
+            zoom: 15,
+            lapisan: [
+              MarkerLayer(
+                markers: [
+                  markerPin(
+                    titik,
+                    PinPeta(
+                      isi: LogoToko(umkm: umkm, ukuran: 38, bingkai: false),
+                    ),
+                  ),
+                ],
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final ada = umkm.punyaLokasi;
+    final titik = ada ? LatLng(umkm.lat!, umkm.lng!) : pusatSumbar;
+
+    Widget baris(IconData ikon, String teks) => Padding(
+      padding: const EdgeInsets.only(top: 10),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(ikon, size: 18, color: w.aksen),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(teks, style: Huruf.isi(context, 13.5, tinggi: 1.45)),
+          ),
+        ],
+      ),
+    );
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text('Kunjungi tokonya', style: Huruf.judul(context, 22)),
+        const SizedBox(height: 4),
+        Text(
+          'Toko offline ${umkm.nama} di ${umkm.kota}, Sumatera Barat.',
+          style: Huruf.isi(context, 13, warna: w.teksLembut),
+        ),
+        const SizedBox(height: 12),
+        Kartu(
+          padding: EdgeInsets.zero,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (ada)
+                ClipRRect(
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(20),
+                  ),
+                  child: SizedBox(
+                    height: context.diHp ? 200 : 260,
+                    child: Stack(
+                      children: [
+                        PetaDasar(
+                          pusat: titik,
+                          zoom: 14,
+                          bisaDigeser: false,
+                          lapisan: [
+                            MarkerLayer(
+                              markers: [
+                                markerPin(
+                                  titik,
+                                  PinPeta(
+                                    isi: LogoToko(
+                                      umkm: umkm,
+                                      ukuran: 38,
+                                      bingkai: false,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ),
+                        Positioned(
+                          right: 10,
+                          top: 10,
+                          child: Tekan(
+                            onTap: () => _petaBesar(context),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: w.kartu,
+                                borderRadius: BorderRadius.circular(20),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: Colors.black.withValues(alpha: 0.15),
+                                    blurRadius: 8,
+                                  ),
+                                ],
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    Icons.open_in_full_rounded,
+                                    size: 15,
+                                    color: w.aksen,
+                                  ),
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    'Perbesar',
+                                    style: Huruf.isi(
+                                      context,
+                                      12,
+                                      warna: w.aksen,
+                                      tebal: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 6, 16, 16),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    baris(
+                      Icons.location_on_outlined,
+                      umkm.alamatToko.isEmpty
+                          ? '${umkm.kota}, Sumatera Barat'
+                          : umkm.alamatToko,
+                    ),
+                    if (umkm.jamBuka.isNotEmpty)
+                      baris(Icons.schedule_rounded, 'Buka ${umkm.jamBuka}'),
+                  ],
+                ),
+              ),
+            ],
           ),
         ),
       ],

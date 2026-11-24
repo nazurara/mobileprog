@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -8,10 +6,12 @@ import '../data/umkm_data.dart';
 import '../models/umkm.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
+import '../widgets/peta.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import '../widgets/ulasan_widgets.dart' show TombolUlasan;
 import 'pesan_page.dart' show bukaChat;
+import 'umkm_page.dart' show LogoToko;
 
 // =====================================================================
 //  LACAK PESANAN
@@ -19,16 +19,6 @@ import 'pesan_page.dart' show bukaChat;
 //  tiap kiriman diubah oleh PENJUAL dari panel "Toko saya" dan langsung
 //  terlihat di sini (real-time dari Firestore).
 // =====================================================================
-
-/// Posisi truk di peta menurut status (0 = di toko, 1 = sampai).
-double progresStatus(StatusPesanan s) => switch (s) {
-  StatusPesanan.menunggu ||
-  StatusPesanan.dibayar ||
-  StatusPesanan.dibatalkan => 0,
-  StatusPesanan.dikemas => 0.06,
-  StatusPesanan.dikirim => 0.58,
-  StatusPesanan.selesai => 1,
-};
 
 class LacakPesananPage extends StatefulWidget {
   /// Salah satu kiriman; kiriman lain dengan nomor sama tampil sebagai tab.
@@ -488,6 +478,26 @@ class _KartuStatus extends StatelessWidget {
   }
 }
 
+/// Progres paket di rute (0 = di toko, 1 = sampai). Saat dikirim, posisi
+/// kurir maju mengikuti waktu sejak dikirim dibanding lama perkiraan kurir.
+double progresRute(Pesanan p) {
+  switch (p.status) {
+    case StatusPesanan.menunggu:
+    case StatusPesanan.dibayar:
+    case StatusPesanan.dibatalkan:
+      return 0;
+    case StatusPesanan.dikemas:
+      return 0.02;
+    case StatusPesanan.selesai:
+      return 1;
+    case StatusPesanan.dikirim:
+      final mulai = p.waktuStatus(StatusPesanan.dikirim) ?? p.waktu;
+      final lama = Duration(days: kurirDariNama(p.kurir).hari).inMinutes;
+      final jalan = DateTime.now().difference(mulai).inMinutes;
+      return (0.12 + 0.8 * (jalan / lama)).clamp(0.12, 0.92);
+  }
+}
+
 class _KartuPeta extends StatelessWidget {
   final Pesanan pesanan;
   final Umkm umkm;
@@ -497,181 +507,371 @@ class _KartuPeta extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final tujuan = pesanan.alamat.kota.replaceFirst(
+    final p = pesanan;
+    final asal = umkm.punyaLokasi
+        ? LatLng(umkm.lat!, umkm.lng!)
+        : titikAlamat(umkm.kota, 'Sumatera Barat');
+    final tujuan = titikAlamat(p.alamat.kota, p.alamat.provinsi);
+    final jarak = jarakKm(asal, tujuan);
+    final kotaTujuan = p.alamat.kota.replaceFirst(
       RegExp(r'^(Kota|Kabupaten|Kab\.)\s+', caseSensitive: false),
       '',
     );
+    final batal = p.status == StatusPesanan.dibatalkan;
+    final progres = progresRute(p);
 
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: AspectRatio(
-        aspectRatio: 2.0,
-        child: TweenAnimationBuilder<double>(
-          tween: Tween(end: progresStatus(pesanan.status)),
-          duration: const Duration(milliseconds: 1200),
-          curve: Curves.easeInOutCubic,
-          builder: (context, t, _) => CustomPaint(
-            painter: _PetaPainter(
-              progres: t,
-              asal: umkm.kota,
-              tujuan: tujuan.isEmpty ? 'Tujuan' : tujuan,
-              gelap: context.modeGelap,
-              warnaRute: w.aksen,
-              warnaTeks: w.teks,
-            ),
-            child: Align(
-              alignment: Alignment.bottomCenter,
-              child: Padding(
-                padding: const EdgeInsets.only(bottom: 6),
-                child: Text(
-                  'Peta ilustrasi • bukan lokasi langsung',
-                  style: Huruf.isi(context, 10, warna: w.teksLembut),
-                ),
+    final keterangan = switch (p.status) {
+      StatusPesanan.menunggu => 'Menunggu pembayaran',
+      StatusPesanan.dibayar => 'Menunggu dikemas penjual',
+      StatusPesanan.dikemas => 'Paket disiapkan di ${umkm.kota}',
+      StatusPesanan.dikirim =>
+        'Dalam perjalanan • ${(progres * 100).round()}% rute',
+      StatusPesanan.selesai => 'Paket sudah sampai',
+      StatusPesanan.dibatalkan => 'Pengiriman dibatalkan',
+    };
+
+    return Kartu(
+      padding: EdgeInsets.zero,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ClipRRect(
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            child: SizedBox(
+              height: context.diHp ? 230 : 300,
+              child: Stack(
+                children: [
+                  _PetaRute(
+                    asal: asal,
+                    tujuan: tujuan,
+                    progres: progres,
+                    umkm: umkm,
+                    kecil: true,
+                  ),
+                  if (batal)
+                    Positioned.fill(
+                      child: ColoredBox(color: w.kartu.withValues(alpha: 0.55)),
+                    ),
+                  Positioned(
+                    right: 10,
+                    top: 10,
+                    child: Tekan(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute<void>(
+                          builder: (_) => Scaffold(
+                            appBar: AppBar(title: Text('Rute ${p.no}')),
+                            body: _PetaRute(
+                              asal: asal,
+                              tujuan: tujuan,
+                              progres: progres,
+                              umkm: umkm,
+                            ),
+                          ),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.all(9),
+                        decoration: BoxDecoration(
+                          color: w.kartu,
+                          shape: BoxShape.circle,
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withValues(alpha: 0.15),
+                              blurRadius: 8,
+                            ),
+                          ],
+                        ),
+                        child: Icon(
+                          Icons.open_in_full_rounded,
+                          size: 17,
+                          color: w.aksen,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
               ),
             ),
           ),
-        ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 14, 16, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Icon(
+                      batal
+                          ? Icons.block_rounded
+                          : Icons.local_shipping_rounded,
+                      size: 18,
+                      color: batal ? Colors.red.shade400 : w.aksen,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        keterangan,
+                        style: Huruf.isi(context, 14, tebal: FontWeight.w700),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 10),
+                ClipRRect(
+                  borderRadius: BorderRadius.circular(6),
+                  child: TweenAnimationBuilder<double>(
+                    tween: Tween(begin: 0, end: progres),
+                    duration: const Duration(milliseconds: 1400),
+                    curve: Curves.easeInOutCubic,
+                    builder: (_, t, _) => LinearProgressIndicator(
+                      value: t,
+                      minHeight: 6,
+                      color: w.aksen,
+                      backgroundColor: w.lembut,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Expanded(
+                      child: _Ujung(
+                        ikon: Icons.storefront_rounded,
+                        judul: umkm.kota,
+                        sub: 'Asal',
+                      ),
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      child: Column(
+                        children: [
+                          Text(
+                            '± ${jarak.round()} km',
+                            style: Huruf.isi(
+                              context,
+                              12,
+                              warna: w.aksen,
+                              tebal: FontWeight.w800,
+                            ),
+                          ),
+                          Text(
+                            'Kurir ${p.kurir}',
+                            style: Huruf.isi(context, 11, warna: w.teksLembut),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Expanded(
+                      child: _Ujung(
+                        ikon: Icons.home_rounded,
+                        judul: kotaTujuan.isEmpty ? 'Tujuan' : kotaTujuan,
+                        sub: 'Tujuan',
+                        kanan: true,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 8),
+                Text(
+                  'Posisi kurir simulasi • titik tujuan perkiraan menurut kota',
+                  style: Huruf.isi(context, 10.5, warna: w.teksLembut),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
     );
   }
 }
 
-class _PetaPainter extends CustomPainter {
-  final double progres;
-  final String asal;
-  final String tujuan;
-  final bool gelap;
-  final Color warnaRute;
-  final Color warnaTeks;
+class _Ujung extends StatelessWidget {
+  final IconData ikon;
+  final String judul;
+  final String sub;
+  final bool kanan;
 
-  _PetaPainter({
-    required this.progres,
-    required this.asal,
-    required this.tujuan,
-    required this.gelap,
-    required this.warnaRute,
-    required this.warnaTeks,
+  const _Ujung({
+    required this.ikon,
+    required this.judul,
+    required this.sub,
+    this.kanan = false,
   });
 
   @override
-  void paint(Canvas canvas, Size s) {
-    canvas.drawRect(
-      Offset.zero & s,
-      Paint()
-        ..color = gelap ? const Color(0xFF2B2326) : const Color(0xFFEDE6DC),
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final teks = Column(
+      crossAxisAlignment: kanan
+          ? CrossAxisAlignment.end
+          : CrossAxisAlignment.start,
+      children: [
+        Text(sub, style: Huruf.isi(context, 11, warna: w.teksLembut)),
+        Text(
+          judul,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: Huruf.isi(context, 13.5, tebal: FontWeight.w700),
+        ),
+      ],
     );
-    canvas.drawRect(
-      Rect.fromLTWH(0, 0, s.width * 0.16, s.height),
-      Paint()
-        ..color = gelap ? const Color(0xFF263437) : const Color(0xFFC9DCD8),
+    final lingkar = Container(
+      padding: const EdgeInsets.all(7),
+      decoration: BoxDecoration(color: w.lembut, shape: BoxShape.circle),
+      child: Icon(ikon, size: 16, color: w.aksen),
     );
+    return Row(
+      mainAxisAlignment: kanan
+          ? MainAxisAlignment.end
+          : MainAxisAlignment.start,
+      children: kanan
+          ? [Flexible(child: teks), const SizedBox(width: 8), lingkar]
+          : [lingkar, const SizedBox(width: 8), Flexible(child: teks)],
+    );
+  }
+}
 
-    final jalan = Paint()
-      ..color = gelap ? const Color(0xFF3B3034) : Colors.white
-      ..strokeWidth = s.height * 0.07
-      ..strokeCap = StrokeCap.round;
-    for (var i = 0; i < 4; i++) {
-      final x = s.width * (0.28 + i * 0.2);
-      canvas.drawLine(
-        Offset(x, s.height * 1.1),
-        Offset(x + s.width * 0.12, -s.height * 0.1),
-        jalan,
-      );
-    }
-    for (final y in [0.22, 0.55, 0.85]) {
-      canvas.drawLine(
-        Offset(s.width * 0.16, s.height * y),
-        Offset(s.width, s.height * (y - 0.06)),
-        jalan,
-      );
-    }
+/// Peta rute: toko -> tujuan, jalur yang sudah ditempuh berwarna penuh,
+/// kurir bergerak (animasi) ke posisinya.
+class _PetaRute extends StatelessWidget {
+  final LatLng asal;
+  final LatLng tujuan;
+  final double progres;
+  final Umkm umkm;
+  final bool kecil;
 
-    final titik = [
-      Offset(s.width * 0.86, s.height * 0.16),
-      Offset(s.width * 0.80, s.height * 0.40),
-      Offset(s.width * 0.58, s.height * 0.46),
-      Offset(s.width * 0.52, s.height * 0.78),
-      Offset(s.width * 0.26, s.height * 0.80),
-    ];
-    final rute = Path()..moveTo(titik.first.dx, titik.first.dy);
-    for (final t in titik.skip(1)) {
-      rute.lineTo(t.dx, t.dy);
-    }
+  const _PetaRute({
+    required this.asal,
+    required this.tujuan,
+    required this.progres,
+    required this.umkm,
+    this.kecil = false,
+  });
 
-    final cat = Paint()
-      ..color = warnaRute
-      ..strokeWidth = 4
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-    for (final m in rute.computeMetrics()) {
-      var d = 0.0;
-      while (d < m.length) {
-        canvas.drawPath(m.extractPath(d, math.min(d + 10, m.length)), cat);
-        d += 18;
-      }
-    }
-
-    void pin(Offset o, String label, bool kanan) {
-      canvas.drawCircle(o, 9, Paint()..color = Colors.white);
-      canvas.drawCircle(
-        o,
-        9,
-        Paint()
-          ..color = warnaRute
-          ..style = PaintingStyle.stroke
-          ..strokeWidth = 3,
-      );
-      canvas.drawCircle(o, 3.5, Paint()..color = warnaRute);
-      final tp = TextPainter(
-        text: TextSpan(
-          text: label,
-          style: TextStyle(
-            fontFamily: hurufIsi,
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: warnaTeks,
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final rute = ruteMelengkung(asal, tujuan);
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: progres),
+      duration: const Duration(milliseconds: 1600),
+      curve: Curves.easeInOutCubic,
+      builder: (context, t, _) {
+        final n = (t * (rute.length - 1)).floor();
+        final kurir = titikDiRute(rute, t);
+        final ditempuh = [...rute.take(n + 1), kurir];
+        return PetaDasar(
+          bisaDigeser: !kecil,
+          pas: CameraFit.coordinates(
+            coordinates: [asal, tujuan],
+            padding: EdgeInsets.fromLTRB(50, kecil ? 70 : 90, 50, 40),
+            maxZoom: 12,
           ),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout(maxWidth: s.width * 0.4);
-      final x = kanan ? o.dx - tp.width - 14 : o.dx + 14;
-      tp.paint(canvas, Offset(x, o.dy - tp.height / 2));
-    }
-
-    pin(titik.first, asal, true);
-    pin(titik.last, tujuan, false);
-
-    final metrik = rute.computeMetrics().first;
-    final pos =
-        metrik.getTangentForOffset(metrik.length * progres)?.position ??
-        titik.first;
-    canvas.drawCircle(
-      pos,
-      18,
-      Paint()..color = warnaRute.withValues(alpha: 0.2),
+          lapisan: [
+            PolylineLayer(
+              polylines: [
+                Polyline(
+                  points: rute,
+                  strokeWidth: 4,
+                  color: w.aksen.withValues(alpha: 0.45),
+                  pattern: const StrokePattern.dotted(spacingFactor: 2),
+                ),
+                if (t > 0)
+                  Polyline(
+                    points: ditempuh,
+                    strokeWidth: 5,
+                    color: w.aksen,
+                    borderStrokeWidth: 2,
+                    borderColor: Colors.white.withValues(alpha: 0.9),
+                  ),
+              ],
+            ),
+            MarkerLayer(
+              markers: [
+                markerPin(
+                  tujuan,
+                  PinPeta(ikon: Icons.home_rounded, warna: w.hijau),
+                ),
+                markerPin(
+                  asal,
+                  PinPeta(
+                    isi: LogoToko(umkm: umkm, ukuran: 38, bingkai: false),
+                  ),
+                ),
+                if (t > 0.05 && t < 1)
+                  Marker(
+                    point: kurir,
+                    width: 60,
+                    height: 60,
+                    child: const _KurirBerdenyut(),
+                  ),
+              ],
+            ),
+          ],
+        );
+      },
     );
-    canvas.drawCircle(pos, 14, Paint()..color = warnaRute);
-    final ikon = TextPainter(
-      text: TextSpan(
-        text: String.fromCharCode(Icons.local_shipping_rounded.codePoint),
-        style: TextStyle(
-          fontSize: 16,
-          fontFamily: Icons.local_shipping_rounded.fontFamily,
-          package: Icons.local_shipping_rounded.fontPackage,
-          color: Colors.white,
-        ),
-      ),
-      textDirection: TextDirection.ltr,
-    )..layout();
-    ikon.paint(canvas, pos - Offset(ikon.width / 2, ikon.height / 2));
+  }
+}
+
+/// Ikon kurir dengan lingkaran yang berdenyut.
+class _KurirBerdenyut extends StatefulWidget {
+  const _KurirBerdenyut();
+
+  @override
+  State<_KurirBerdenyut> createState() => _KurirBerdenyutState();
+}
+
+class _KurirBerdenyutState extends State<_KurirBerdenyut>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _c = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 1600),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _c.dispose();
+    super.dispose();
   }
 
   @override
-  bool shouldRepaint(_PetaPainter old) =>
-      old.progres != progres ||
-      old.gelap != gelap ||
-      old.asal != asal ||
-      old.tujuan != tujuan;
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return AnimatedBuilder(
+      animation: _c,
+      builder: (context, _) => Stack(
+        alignment: Alignment.center,
+        children: [
+          Container(
+            width: 24 + 34 * _c.value,
+            height: 24 + 34 * _c.value,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: w.aksen.withValues(alpha: 0.35 * (1 - _c.value)),
+            ),
+          ),
+          Container(
+            width: 34,
+            height: 34,
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: w.aksen, width: 2.5),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 6,
+                ),
+              ],
+            ),
+            child: Icon(Icons.local_shipping_rounded, size: 18, color: w.aksen),
+          ),
+        ],
+      ),
+    );
+  }
 }
 
 /// "Perjalanan oleh-olehmu": dari riwayat status, terbaru di atas.

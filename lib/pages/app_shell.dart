@@ -58,45 +58,76 @@ void bukaJelajah(
 }
 
 class _Menu {
+  /// Id tab (lihat TabToko), bukan posisi di menu.
+  final int id;
   final String label;
   final IconData ikon;
   final IconData ikonAktif;
-  const _Menu(this.label, this.ikon, this.ikonAktif);
+  const _Menu(this.id, this.label, this.ikon, this.ikonAktif);
 }
 
-const List<_Menu> _daftarMenu = [
-  _Menu('Beranda', Icons.home_outlined, Icons.home_rounded),
-  _Menu('Jelajah', Icons.grid_view_outlined, Icons.grid_view_rounded),
-  _Menu('Favorit', Icons.favorite_border, Icons.favorite),
-  _Menu('Keranjang', Icons.shopping_cart_outlined, Icons.shopping_cart),
-  _Menu('Profil', Icons.person_outline, Icons.person),
-];
+const _beranda = _Menu(
+  TabToko.beranda,
+  'Beranda',
+  Icons.home_outlined,
+  Icons.home_rounded,
+);
+const _jelajah = _Menu(
+  TabToko.jelajah,
+  'Jelajah',
+  Icons.grid_view_outlined,
+  Icons.grid_view_rounded,
+);
+const _favorit = _Menu(
+  TabToko.favorit,
+  'Favorit',
+  Icons.favorite_border,
+  Icons.favorite,
+);
+const _keranjang = _Menu(
+  TabToko.keranjang,
+  'Keranjang',
+  Icons.shopping_cart_outlined,
+  Icons.shopping_cart,
+);
+const _profil = _Menu(
+  TabToko.profil,
+  'Profil',
+  Icons.person_outline,
+  Icons.person,
+);
 
-/// Menu sesuai peran akun: penjual dapat "Toko", admin dapat "Admin".
+/// Menu sesuai peran akun:
+///  - pembeli/tamu : Beranda, Jelajah, Favorit, Keranjang, Profil
+///  - penjual      : Toko, Profil
+///  - admin        : Admin, Profil
 List<_Menu> _menuUntukPeran() {
   final p = ProfilService.instance;
-  if (!AuthService.instance.sudahLogin) return _daftarMenu;
-  if (p.adalahAdmin) {
-    return [
-      ..._daftarMenu,
-      const _Menu(
+  if (AuthService.instance.sudahLogin && p.adalahAdmin) {
+    return const [
+      _Menu(
+        TabToko.panel,
         'Admin',
         Icons.admin_panel_settings_outlined,
         Icons.admin_panel_settings,
       ),
+      _profil,
     ];
   }
-  if (p.adalahPenjual) {
-    return [
-      ..._daftarMenu,
-      const _Menu('Toko', Icons.storefront_outlined, Icons.storefront),
+  if (AuthService.instance.sudahLogin && p.adalahPenjual) {
+    return const [
+      _Menu(TabToko.panel, 'Toko', Icons.storefront_outlined, Icons.storefront),
+      _profil,
     ];
   }
-  return _daftarMenu;
+  return const [_beranda, _jelajah, _favorit, _keranjang, _profil];
 }
 
+/// Tab pertama untuk peran ini (dipakai setelah masuk/keluar).
+int tabAwalPeran() => _menuUntukPeran().first.id;
+
 /// Angka kecil di ikon (favorit & keranjang).
-int _lencana(int i) => switch (i) {
+int _lencana(int id) => switch (id) {
   TabToko.favorit => FavoritModel.instance.jumlah,
   TabToko.keranjang => CartModel.instance.totalItem,
   _ => 0,
@@ -131,6 +162,7 @@ class _TokoPageState extends State<TokoPage>
     tabToko.addListener(_tabBerubah);
     ProfilService.instance.addListener(_peranBerubah);
     AuthService.instance.addListener(_peranBerubah);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _peranBerubah());
   }
 
   @override
@@ -151,11 +183,33 @@ class _TokoPageState extends State<TokoPage>
   /// Peran berubah (masuk/keluar, diatur admin): menu ikut berubah.
   void _peranBerubah() {
     if (!mounted) return;
-    if (_tab >= _menuUntukPeran().length) tabToko.value = TabToko.beranda;
+    final menu = _menuUntukPeran();
+    if (!menu.any((m) => m.id == tabToko.value)) {
+      tabToko.value = menu.first.id;
+    }
     setState(() {});
   }
 
-  void _pilih(int i) => tabToko.value = i;
+  /// Posisi tab aktif di menu peran ini.
+  int get _posisi {
+    final i = _menuUntukPeran().indexWhere((m) => m.id == _tab);
+    return i == -1 ? 0 : i;
+  }
+
+  void _pilih(int posisi) => tabToko.value = _menuUntukPeran()[posisi].id;
+
+  Widget _halaman(int id) => switch (id) {
+    TabToko.beranda => const BerandaPage(),
+    TabToko.jelajah => const JelajahPage(),
+    TabToko.favorit => const FavoritPage(sebagaiTab: true),
+    TabToko.keranjang => const KeranjangPage(),
+    TabToko.profil => const ProfilPage(sebagaiTab: true),
+    // Panel (folder lib/panel/) hanya untuk penjual/admin.
+    _ =>
+      ProfilService.instance.adalahAdmin
+          ? const PanelAdminPage()
+          : const TokoSayaPage(),
+  };
 
   Widget _isi() {
     final kurva = CurvedAnimation(parent: _anim, curve: Curves.easeOutCubic);
@@ -168,18 +222,10 @@ class _TokoPageState extends State<TokoPage>
         ).animate(kurva),
         // IndexedStack menjaga posisi scroll & isian di tiap tab.
         child: IndexedStack(
-          index: _tab.clamp(0, _menuUntukPeran().length - 1),
+          index: _posisi,
           children: [
-            const BerandaPage(),
-            const JelajahPage(),
-            const FavoritPage(sebagaiTab: true),
-            const KeranjangPage(),
-            const ProfilPage(sebagaiTab: true),
-            // Panel (folder lib/panel/) hanya dibuat untuk penjual/admin.
-            if (_menuUntukPeran().length > TabToko.panel)
-              ProfilService.instance.adalahAdmin
-                  ? const PanelAdminPage()
-                  : const TokoSayaPage(),
+            for (final m in _menuUntukPeran())
+              KeyedSubtree(key: ValueKey('tab-${m.id}'), child: _halaman(m.id)),
           ],
         ),
       ),
@@ -195,7 +241,7 @@ class _TokoPageState extends State<TokoPage>
         body: _isi(),
         bottomNavigationBar: _MenuBawah(
           menu: _menuUntukPeran(),
-          terpilih: _tab.clamp(0, _menuUntukPeran().length - 1),
+          terpilih: _posisi,
           onPilih: _pilih,
         ),
       );
@@ -206,7 +252,7 @@ class _TokoPageState extends State<TokoPage>
         children: [
           _MenuSamping(
             menu: _menuUntukPeran(),
-            terpilih: _tab.clamp(0, _menuUntukPeran().length - 1),
+            terpilih: _posisi,
             onPilih: _pilih,
             lebar: layar == Layar.desktop,
           ),
@@ -293,7 +339,7 @@ class _MenuBawah extends StatelessWidget {
                               child: _ButirBawah(
                                 menu: menu[i],
                                 aktif: i == terpilih,
-                                lencana: _lencana(i),
+                                lencana: _lencana(menu[i].id),
                                 onTap: () => onPilih(i),
                               ),
                             ),
@@ -483,7 +529,7 @@ class _MenuSamping extends StatelessWidget {
                           menu: menu[i],
                           aktif: i == terpilih,
                           lebar: lebar,
-                          lencana: _lencana(i),
+                          lencana: _lencana(menu[i].id),
                           onTap: () => onPilih(i),
                         ),
                       ),
@@ -655,9 +701,13 @@ class _KartuAkun extends StatelessWidget {
                             ),
                           ),
                           Text(
-                            auth.sudahLogin
-                                ? 'Sanak Warung Minang'
-                                : 'Mode tamu',
+                            !auth.sudahLogin
+                                ? 'Mode tamu'
+                                : ProfilService.instance.adalahAdmin
+                                ? 'Admin'
+                                : ProfilService.instance.adalahPenjual
+                                ? 'Penjual'
+                                : 'Sanak Warung Minang',
                             style: Huruf.isi(context, 11, warna: w.teksLembut),
                           ),
                         ],

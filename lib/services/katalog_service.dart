@@ -109,11 +109,10 @@ class KatalogService extends ChangeNotifier {
   }
 
   /// Data UMKM di Firestore yang diunggah sebelum ada fitur tanya-jawab
-  /// belum punya daftar jawaban otomatis: pakai milik data awal.
+  /// dan lokasi toko: kolom yang kosong diisi dari data awal.
   Umkm _lengkapi(Umkm u) {
-    if (u.tanyaJawab.isNotEmpty) return u;
     for (final a in daftarUmkmAwal) {
-      if (a.id == u.id) return u.denganTanyaJawab(a.tanyaJawab);
+      if (a.id == u.id) return u.lengkapiDari(a);
     }
     return u;
   }

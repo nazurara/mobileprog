@@ -74,6 +74,21 @@ class Umkm {
   /// Urutan tampil (kecil = lebih dulu).
   final int urutan;
 
+  /// Foto profil/logo toko (bulat). Boleh kosong.
+  final String logo;
+
+  /// Toko offline: alamat lengkap, jam buka, dan titik peta.
+  final String alamatToko;
+  final String jamBuka;
+  final double? lat;
+  final double? lng;
+
+  /// Jumlah barang terjual lewat aplikasi (ditambah saat penjual
+  /// mengonfirmasi pesanan, dikurangi kalau pesanan dikemas lalu batal).
+  final int terjual;
+
+  bool get punyaLokasi => lat != null && lng != null;
+
   const Umkm({
     required this.id,
     required this.nama,
@@ -89,11 +104,17 @@ class Umkm {
     this.tanyaJawab = const [],
     this.aktif = true,
     this.urutan = 0,
+    this.logo = '',
+    this.alamatToko = '',
+    this.jamBuka = '',
+    this.lat,
+    this.lng,
+    this.terjual = 0,
   });
 
-  /// Salinan dengan daftar tanya-jawab lain (dipakai saat data Firestore
-  /// lama belum punya tanya-jawab).
-  Umkm denganTanyaJawab(List<TanyaJawab> baru) => Umkm(
+  /// Data Firestore lama belum punya beberapa kolom (tanya-jawab, lokasi):
+  /// isi yang kosong dengan milik data awal [a].
+  Umkm lengkapiDari(Umkm a) => Umkm(
     id: id,
     nama: nama,
     kota: kota,
@@ -104,9 +125,15 @@ class Umkm {
     tahunBerdiri: tahunBerdiri,
     terverifikasi: terverifikasi,
     pesanOtomatis: pesanOtomatis,
-    tanyaJawab: baru,
+    tanyaJawab: tanyaJawab.isNotEmpty ? tanyaJawab : a.tanyaJawab,
     aktif: aktif,
     urutan: urutan,
+    logo: logo,
+    alamatToko: alamatToko.isNotEmpty ? alamatToko : a.alamatToko,
+    jamBuka: jamBuka.isNotEmpty ? jamBuka : a.jamBuka,
+    lat: lat ?? a.lat,
+    lng: lng ?? a.lng,
+    terjual: terjual,
   );
 
   /// "Bukittinggi • UMKM terkurasi"
@@ -131,6 +158,12 @@ class Umkm {
         .toList(),
     aktif: m['aktif'] != false,
     urutan: (m['urutan'] as num?)?.toInt() ?? 0,
+    logo: '${m['logo'] ?? ''}',
+    alamatToko: '${m['alamatToko'] ?? ''}',
+    jamBuka: '${m['jamBuka'] ?? ''}',
+    lat: (m['lat'] as num?)?.toDouble(),
+    lng: (m['lng'] as num?)?.toDouble(),
+    terjual: (m['terjual'] as num?)?.toInt() ?? 0,
   );
 
   Map<String, dynamic> toMap() => {
@@ -146,5 +179,11 @@ class Umkm {
     'tanyaJawab': tanyaJawab.map((t) => t.toMap()).toList(),
     'aktif': aktif,
     'urutan': urutan,
+    'logo': logo,
+    'alamatToko': alamatToko,
+    'jamBuka': jamBuka,
+    'lat': ?lat,
+    'lng': ?lng,
+    'terjual': terjual,
   };
 }

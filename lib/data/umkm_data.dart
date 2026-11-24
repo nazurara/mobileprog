@@ -14,6 +14,10 @@ import 'dummy_data.dart';
 const List<Umkm> daftarUmkmAwal = [
   Umkm(
     id: 'dapur-uni-rani',
+    alamatToko: 'Jl. Perintis Kemerdekaan No. 12, Aur Tajungkang, Bukittinggi',
+    jamBuka: 'Setiap hari, 08.00–20.00',
+    lat: -0.3021,
+    lng: 100.3741,
     urutan: 0,
     nama: 'Dapur Uni Rani',
     kota: 'Bukittinggi',
@@ -57,6 +61,10 @@ const List<Umkm> daftarUmkmAwal = [
   ),
   Umkm(
     id: 'rumah-rendang-amak',
+    alamatToko: 'Jl. Soekarno-Hatta No. 45, Koto Nan Ompek, Payakumbuh',
+    jamBuka: 'Senin–Sabtu, 08.00–18.00',
+    lat: -0.2215,
+    lng: 100.6331,
     urutan: 1,
     nama: 'Rumah Rendang Amak',
     kota: 'Payakumbuh',
@@ -98,6 +106,11 @@ const List<Umkm> daftarUmkmAwal = [
   ),
   Umkm(
     id: 'kawa-daun-aia-angek',
+    alamatToko:
+        'Jl. Raya Padang–Bukittinggi KM 82, Aia Angek, X Koto, Tanah Datar',
+    jamBuka: 'Setiap hari, 07.00–21.00',
+    lat: -0.4236,
+    lng: 100.4003,
     urutan: 2,
     nama: 'Kawa Daun Aia Angek',
     kota: 'Tanah Datar',
@@ -140,6 +153,10 @@ const List<Umkm> daftarUmkmAwal = [
   ),
   Umkm(
     id: 'kue-tradisi-uni-ema',
+    alamatToko: 'Jl. Imam Bonjol No. 8, Kampung Pondok, Pariaman',
+    jamBuka: 'Setiap hari, 08.00–17.00',
+    lat: -0.6266,
+    lng: 100.1178,
     urutan: 3,
     nama: 'Kue Tradisi Uni Ema',
     kota: 'Pariaman',
@@ -181,6 +198,10 @@ const List<Umkm> daftarUmkmAwal = [
   ),
   Umkm(
     id: 'tenun-puti-minang',
+    alamatToko: 'Jorong Koto Tinggi, Nagari Pandai Sikek, X Koto, Tanah Datar',
+    jamBuka: 'Senin–Sabtu, 09.00–17.00',
+    lat: -0.3838,
+    lng: 100.4155,
     urutan: 4,
     nama: 'Tenun Puti Minang',
     kota: 'Tanah Datar',
@@ -222,6 +243,10 @@ const List<Umkm> daftarUmkmAwal = [
   ),
   Umkm(
     id: 'pandan-lubuak',
+    alamatToko: 'Jl. Sudirman No. 21, Lubuk Basung, Agam',
+    jamBuka: 'Senin–Sabtu, 08.00–16.00',
+    lat: -0.3264,
+    lng: 100.0629,
     urutan: 5,
     nama: 'Pandan Lubuak',
     kota: 'Agam',
