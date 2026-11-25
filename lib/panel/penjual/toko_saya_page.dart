@@ -15,11 +15,12 @@ import 'chat_penjual_page.dart';
 import 'pesanan_masuk_page.dart';
 import 'produk_saya_page.dart';
 import 'ulasan_toko_page.dart';
+import '../laporan_page.dart';
 
 // =====================================================================
 //  TOKO SAYA (panel penjual)
 //  Muncul di menu untuk akun dengan peran "penjual" + umkmId.
-//  Tab: Ringkasan, Pesanan, Produk, Chat, Ulasan, Toko.
+//  Tab: Ringkasan, Pesanan, Produk, Chat, Ulasan, Laporan, Toko.
 // =====================================================================
 
 class TokoSayaPage extends StatefulWidget {
@@ -110,6 +111,7 @@ class _TokoSayaPageState extends State<TokoSayaPage> {
                 'Ulasan',
                 UlasanTokoPage.belumDibalas(id),
               ),
+              (Icons.bar_chart_rounded, 'Laporan', 0),
               (Icons.store_mall_directory_outlined, 'Toko', 0),
             ];
 
@@ -124,6 +126,7 @@ class _TokoSayaPageState extends State<TokoSayaPage> {
               2 => ProdukSayaPage(umkmId: id),
               3 => ChatPenjualPage(model: chat),
               4 => UlasanTokoPage(umkmId: id),
+              5 => LaporanPage(model: pesanan, umkmId: id),
               _ => AturTokoPage(key: ValueKey(id), umkm: umkm),
             };
 

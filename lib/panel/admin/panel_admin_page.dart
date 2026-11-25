@@ -12,11 +12,12 @@ import '../penjual/produk_saya_page.dart';
 import 'kelola_akun_page.dart';
 import 'kelola_umkm_page.dart';
 import 'kelola_voucher_page.dart';
+import '../laporan_page.dart';
 
 // =====================================================================
 //  PANEL ADMIN
 //  Muncul di menu untuk akun dengan peran "admin".
-//  Tab: Ringkasan, Pesanan, Produk, UMKM, Akun, Voucher.
+//  Tab: Ringkasan, Pesanan, Produk, UMKM, Akun, Voucher, Laporan.
 // =====================================================================
 
 class PanelAdminPage extends StatefulWidget {
@@ -62,6 +63,7 @@ class _PanelAdminPageState extends State<PanelAdminPage> {
               (Icons.storefront_outlined, 'UMKM', 0),
               (Icons.people_outline, 'Akun', 0),
               (Icons.confirmation_number_outlined, 'Voucher', 0),
+              (Icons.bar_chart_rounded, 'Laporan', 0),
             ];
             final isi = switch (_tab) {
               0 => _Ringkasan(
@@ -73,7 +75,8 @@ class _PanelAdminPageState extends State<PanelAdminPage> {
               2 => const ProdukSayaPage(),
               3 => KelolaUmkmPage(akun: _akun),
               4 => KelolaAkunPage(model: _akun),
-              _ => const KelolaVoucherPage(),
+              5 => const KelolaVoucherPage(),
+              _ => LaporanPage(model: _pesanan),
             };
 
             return ListView(

@@ -678,6 +678,55 @@ class UlasanModel extends ChangeNotifier {
         .catchError((e) => debugPrint('ulasan: $e'));
   }
 
+  /// Pembeli mengubah bintang/komentar ulasannya sendiri.
+  Future<void> ubah(
+    Ulasan u, {
+    required int bintang,
+    required String komentar,
+  }) async {
+    if (u.id.isEmpty) {
+      // Ulasan tamu (hanya di memori).
+      final i = _lokal.indexOf(u);
+      if (i != -1) {
+        _lokal[i] = Ulasan(
+          produkId: u.produkId,
+          nama: u.nama,
+          bintang: bintang,
+          komentar: komentar.trim(),
+          waktu: u.waktu,
+          varian: u.varian,
+          noPesanan: u.noPesanan,
+        );
+        notifyListeners();
+      }
+      return;
+    }
+    await FirebaseFirestore.instance.collection('ulasan').doc(u.id).update({
+      'bintang': bintang,
+      'komentar': komentar.trim(),
+      'diubah': DateTime.now().millisecondsSinceEpoch,
+    });
+  }
+
+  /// Menghapus ulasan (pemiliknya sendiri atau admin).
+  Future<void> hapus(Ulasan u) async {
+    if (u.id.isEmpty) {
+      _lokal.remove(u);
+      notifyListeners();
+      return;
+    }
+    await FirebaseFirestore.instance.collection('ulasan').doc(u.id).delete();
+  }
+
+  /// Penjual menghapus balasannya.
+  Future<void> hapusBalasan(Ulasan u) async {
+    if (u.id.isEmpty) return;
+    await FirebaseFirestore.instance.collection('ulasan').doc(u.id).update({
+      'balasan': '',
+      'waktuBalasan': null,
+    });
+  }
+
   /// Ulasan asli pembeli untuk produk-produk satu UMKM (terbaru di atas).
   List<Ulasan> ulasanToko(String umkmId) {
     final hasil = _jauh

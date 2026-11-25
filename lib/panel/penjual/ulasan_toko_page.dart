@@ -97,6 +97,23 @@ class _UlasanTokoPageState extends State<UlasanTokoPage> {
     }
   }
 
+  Future<void> _hapusBalasan(Ulasan u) async {
+    if (!await konfirmasi(
+      context,
+      'Hapus balasan?',
+      'Balasanmu untuk ulasan ${u.nama} akan dihapus.',
+      ya: 'Hapus',
+    )) {
+      return;
+    }
+    try {
+      await UlasanModel.instance.hapusBalasan(u);
+      if (mounted) kabar(context, 'Balasan dihapus');
+    } catch (_) {
+      if (mounted) kabar(context, 'Gagal menghapus balasan.');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
@@ -204,54 +221,67 @@ class _UlasanTokoPageState extends State<UlasanTokoPage> {
                         ],
                       ),
                     ),
-                    bawah: Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.only(top: 10),
-                        child: Tekan(
-                          onTap: () => _balas(tampil[i]),
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 14,
-                              vertical: 8,
+                    bawah: Row(
+                      mainAxisAlignment: MainAxisAlignment.end,
+                      children: [
+                        if (tampil[i].sudahDibalas)
+                          Padding(
+                            padding: const EdgeInsets.only(top: 10, right: 6),
+                            child: TextButton(
+                              style: TextButton.styleFrom(
+                                foregroundColor: Colors.red.shade400,
+                              ),
+                              onPressed: () => _hapusBalasan(tampil[i]),
+                              child: const Text('Hapus balasan'),
                             ),
-                            decoration: BoxDecoration(
-                              color: tampil[i].sudahDibalas
-                                  ? w.lembut
-                                  : w.aksen,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  tampil[i].sudahDibalas
-                                      ? Icons.edit_outlined
-                                      : Icons.reply_rounded,
-                                  size: 17,
-                                  color: tampil[i].sudahDibalas
-                                      ? w.aksen
-                                      : Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  tampil[i].sudahDibalas
-                                      ? 'Ubah balasan'
-                                      : 'Balas',
-                                  style: Huruf.isi(
-                                    context,
-                                    13,
-                                    warna: tampil[i].sudahDibalas
+                          ),
+                        Padding(
+                          padding: const EdgeInsets.only(top: 10),
+                          child: Tekan(
+                            onTap: () => _balas(tampil[i]),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 14,
+                                vertical: 8,
+                              ),
+                              decoration: BoxDecoration(
+                                color: tampil[i].sudahDibalas
+                                    ? w.lembut
+                                    : w.aksen,
+                                borderRadius: BorderRadius.circular(14),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    tampil[i].sudahDibalas
+                                        ? Icons.edit_outlined
+                                        : Icons.reply_rounded,
+                                    size: 17,
+                                    color: tampil[i].sudahDibalas
                                         ? w.aksen
                                         : Colors.white,
-                                    tebal: FontWeight.w700,
                                   ),
-                                ),
-                              ],
+                                  const SizedBox(width: 6),
+                                  Text(
+                                    tampil[i].sudahDibalas
+                                        ? 'Ubah balasan'
+                                        : 'Balas',
+                                    style: Huruf.isi(
+                                      context,
+                                      13,
+                                      warna: tampil[i].sudahDibalas
+                                          ? w.aksen
+                                          : Colors.white,
+                                      tebal: FontWeight.w700,
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         ),
-                      ),
+                      ],
                     ),
                   ),
                 ),

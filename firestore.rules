@@ -1,0 +1,216 @@
+rules_version = '2';
+
+// =====================================================================
+//  ATURAN KEAMANAN FIRESTORE - WARUNG MINANG (FINAL: Fase B + C)
+//  Tempel di: Firebase Console > Firestore Database > Rules > Publish
+//
+//  PERAN AKUN  (users/{uid}.peran)
+//    "pembeli" (bawaan) | "penjual" (+ users/{uid}.umkmId) | "admin"
+//    Peran hanya bisa diubah oleh admin (atau lewat Firebase Console).
+//
+//  KOLEKSI
+//    users/{uid}                    profil akun
+//      data/{dok}                   keranjang, favorit, pesanan lama
+//      notifikasi/{id}              kabar untuk akun ini          (Fase C)
+//    umkm/{umkmId}                  profil toko
+//    produk/{produkId}              katalog
+//    pesanan/{id}                   satu kiriman = satu UMKM        (Fase B)
+//    chat/{uid}_{umkmId}            ringkasan chat
+//      pesan/{id}                   isi chat
+//    ulasan/{id}                    ulasan produk (+ balasan penjual, Fase C)
+//    voucher/{kode}                 voucher diatur admin           (Fase C)
+//    pengaturan/{dok}               banner & pengaturan aplikasi   (Fase C)
+//
+//  STATUS PESANAN
+//    menunggu -> dibayar -> dikemas -> dikirim -> selesai
+//         \-> dibatalkan (oleh pembeli saat menunggu, atau penjual/admin)
+// =====================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------- Fungsi bantu ----------------
+    function masuk() {
+      return request.auth != null;
+    }
+    function saya(uid) {
+      return masuk() && request.auth.uid == uid;
+    }
+    function dokSaya() {
+      return /databases/$(database)/documents/users/$(request.auth.uid);
+    }
+    function peran() {
+      return exists(dokSaya()) ? get(dokSaya()).data.get('peran', 'pembeli') : 'pembeli';
+    }
+    function admin() {
+      return masuk() && peran() == 'admin';
+    }
+    function penjual() {
+      return masuk() && peran() == 'penjual';
+    }
+    function penjualDari(umkmId) {
+      return penjual() && get(dokSaya()).data.get('umkmId', '') == umkmId;
+    }
+    function berubah() {
+      return request.resource.data.diff(resource.data).affectedKeys();
+    }
+    function ubahHanya(kolom) {
+      return berubah().hasOnly(kolom);
+    }
+    function tidakMengubah(kolom) {
+      return !berubah().hasAny(kolom);
+    }
+
+    // ---------------- Akun ----------------
+    match /users/{uid} {
+      // Admin boleh melihat semua akun (halaman Kelola akun).
+      allow read: if saya(uid) || admin();
+      // Pengguna tidak boleh memberi dirinya peran sendiri.
+      allow create: if (saya(uid) && !request.resource.data.keys().hasAny(['peran', 'umkmId']))
+        || admin();
+      allow update: if (saya(uid) && tidakMengubah(['peran', 'umkmId']))
+        || admin();
+      allow delete: if admin();
+
+      // Keranjang, favorit, pesanan lama (users/{uid}/data/...)
+      match /data/{dok} {
+        allow read, write: if saya(uid);
+        allow read: if admin();
+      }
+
+      // Notifikasi (Fase C): dibuat oleh penjual/admin (mis. "pesanan
+      // dikirim") atau oleh akun itu sendiri; dibaca & dihapus pemiliknya.
+      match /notifikasi/{id} {
+        allow read, delete: if saya(uid) || admin();
+        allow update: if saya(uid) && ubahHanya(['dibaca']);
+        allow create: if saya(uid) || penjual() || admin();
+      }
+    }
+
+    // ---------------- UMKM ----------------
+    match /umkm/{umkmId} {
+      allow read: if true;
+      allow create, delete: if admin();
+      // Penjual boleh mengubah profil tokonya, kecuali status & kategori.
+      allow update: if admin()
+        || (penjualDari(umkmId) && tidakMengubah(['terverifikasi', 'kategori', 'aktif', 'urutan']));
+    }
+
+    // ---------------- Produk ----------------
+    // Stok dikurangi oleh PENJUAL saat mengonfirmasi pesanan (Fase B),
+    // jadi pembeli tidak perlu izin menulis produk.
+    match /produk/{produkId} {
+      allow read: if true;
+      allow create: if admin() || penjualDari(request.resource.data.umkmId);
+      allow update: if admin()
+        || (penjualDari(resource.data.umkmId)
+            && request.resource.data.umkmId == resource.data.umkmId);
+      allow delete: if admin() || penjualDari(resource.data.umkmId);
+    }
+
+    // ---------------- Foto dari galeri ----------------
+    // Foto produk/toko yang diunggah penjual, disimpan sebagai teks base64
+    // (gratis, tanpa Firebase Storage). Maks. sekitar 700 KB per foto.
+    match /foto/{fotoId} {
+      allow read: if true;
+      allow create: if (admin() || penjualDari(request.resource.data.umkmId))
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.data is string
+        && request.resource.data.data.size() < 950000;
+      allow update: if false;
+      allow delete: if admin() || penjualDari(resource.data.umkmId);
+    }
+
+    // ---------------- Pesanan (Fase B) ----------------
+    // Satu dokumen = satu kiriman dari satu UMKM. Satu checkout bisa
+    // menghasilkan beberapa dokumen dengan noPesanan yang sama.
+    match /pesanan/{id} {
+      function milikPembeli() {
+        return masuk() && resource.data.uid == request.auth.uid;
+      }
+
+      allow read: if milikPembeli()
+        || (masuk() && penjualDari(resource.data.umkmId))
+        || admin();
+
+      allow create: if masuk()
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.status in ['menunggu', 'dibayar'];
+
+      allow update: if admin()
+        // Pembeli: bayar / batalkan saat menunggu, atau terima pesanan.
+        || (milikPembeli()
+            && ubahHanya(['status', 'riwayat', 'diperbarui', 'refund'])
+            && ((resource.data.status == 'menunggu'
+                  && request.resource.data.status in ['dibayar', 'dibatalkan'])
+                // boleh batal selama belum dikirim (dana dikembalikan)
+                || (resource.data.status in ['dibayar', 'dikemas']
+                  && request.resource.data.status == 'dibatalkan')
+                || (resource.data.status == 'dikirim'
+                  && request.resource.data.status == 'selesai')))
+        // Penjual: proses pesanan tokonya, tanpa mengubah isi & harga.
+        || (masuk() && penjualDari(resource.data.umkmId)
+            && tidakMengubah(['uid', 'umkmId', 'noPesanan', 'barang', 'subtotal',
+                              'ongkir', 'diskon', 'total', 'alamat', 'waktu']));
+
+      allow delete: if admin();
+    }
+
+    // ---------------- Chat pembeli <-> penjual ----------------
+    // Id dokumen: {uidPembeli}_{umkmId}
+    match /chat/{chatId} {
+      function milikPembeli() {
+        return masuk() && chatId.matches(request.auth.uid + '_.+');
+      }
+      // Cabang pertama dipakai query daftar chat (where uid == saya).
+      allow read: if (masuk() && resource.data.uid == request.auth.uid)
+        || milikPembeli()
+        || (masuk() && penjualDari(resource.data.umkmId))
+        || admin();
+      allow create: if milikPembeli() && request.resource.data.uid == request.auth.uid;
+      allow update: if milikPembeli()
+        || (masuk() && penjualDari(resource.data.umkmId))
+        || admin();
+      allow delete: if admin();
+
+      match /pesan/{pesanId} {
+        function umkmChat() {
+          return get(/databases/$(database)/documents/chat/$(chatId)).data.umkmId;
+        }
+        allow read: if milikPembeli() || penjualDari(umkmChat()) || admin();
+        // Pembeli menulis pesannya sendiri + balasan otomatis toko.
+        allow create: if (milikPembeli()
+            && (request.resource.data.dari == 'pembeli' || request.resource.data.otomatis == true))
+          || (penjualDari(umkmChat()) && request.resource.data.dari == 'penjual')
+          || admin();
+        allow update, delete: if admin();
+      }
+    }
+
+    // ---------------- Ulasan ----------------
+    match /ulasan/{id} {
+      allow read: if true;
+      allow create: if masuk() && request.resource.data.uid == request.auth.uid;
+      allow update: if admin()
+        // Pembeli mengubah ulasannya sendiri (bukan balasan penjual).
+        || (masuk() && resource.data.uid == request.auth.uid
+            && tidakMengubah(['uid', 'produkId', 'umkmId', 'noPesanan', 'balasan', 'waktuBalasan']))
+        // Penjual membalas ulasan produk tokonya (Fase C).
+        || (masuk() && penjualDari(resource.data.get('umkmId', ''))
+            && ubahHanya(['balasan', 'waktuBalasan']));
+      // Pemilik ulasan boleh menghapus ulasannya sendiri.
+      allow delete: if admin()
+        || (masuk() && resource.data.uid == request.auth.uid);
+    }
+
+    // ---------------- Voucher & pengaturan (Fase C) ----------------
+    match /voucher/{kode} {
+      allow read: if true;
+      allow write: if admin();
+    }
+    match /pengaturan/{dok} {
+      allow read: if true;
+      allow write: if admin();
+    }
+  }
+}

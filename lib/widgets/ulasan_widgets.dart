@@ -3,6 +3,8 @@ import 'package:flutter/material.dart';
 import '../data/dummy_data.dart' show produkById;
 import '../data/ulasan_data.dart';
 import '../pages/keranjang_page.dart';
+import '../services/auth_service.dart';
+import '../services/profil_service.dart';
 import '../theme/app_theme.dart';
 import 'tekan.dart';
 import 'ui_dasar.dart';
@@ -354,7 +356,10 @@ class _UlasanProdukState extends State<UlasanProduk> {
                           '${tampil[i].id}|${tampil[i].nama}|$i|$_filter',
                         ),
                         jeda: (i * 40).clamp(0, 240),
-                        child: KartuUlasan(ulasan: tampil[i]),
+                        child: KartuUlasan(
+                          ulasan: tampil[i],
+                          bawah: _AksiHapus(ulasan: tampil[i]),
+                        ),
                       ),
                 ],
               ),
@@ -654,16 +659,29 @@ class TombolUlasan extends StatelessWidget {
         return AnimatedSwitcher(
           duration: const Duration(milliseconds: 250),
           child: u != null
-              ? Row(
+              ? Align(
                   key: const ValueKey('sudah'),
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    Text(
-                      'Ulasanmu  ',
-                      style: Huruf.isi(context, 12, warna: w.teksLembut),
+                  alignment: Alignment.centerRight,
+                  child: Tekan(
+                    tooltip: 'Ubah atau hapus ulasan',
+                    onTap: () =>
+                        bukaFormUlasan(context, pesanan, item, awal: u),
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 6),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Text(
+                            'Ulasanmu  ',
+                            style: Huruf.isi(context, 12, warna: w.teksLembut),
+                          ),
+                          BarisBintang(nilai: u.bintang.toDouble(), ukuran: 18),
+                          const SizedBox(width: 6),
+                          Icon(Icons.edit_outlined, size: 16, color: w.aksen),
+                        ],
+                      ),
                     ),
-                    BarisBintang(nilai: u.bintang.toDouble(), ukuran: 18),
-                  ],
+                  ),
                 )
               : Align(
                   key: const ValueKey('belum'),
@@ -715,14 +733,15 @@ class TombolUlasan extends StatelessWidget {
 Future<void> bukaFormUlasan(
   BuildContext context,
   Pesanan pesanan,
-  CartItem item,
-) {
+  CartItem item, {
+  Ulasan? awal,
+}) {
   return showModalBottomSheet<void>(
     context: context,
     isScrollControlled: true,
     showDragHandle: true,
     constraints: const BoxConstraints(maxWidth: 560),
-    builder: (_) => _FormUlasan(pesanan: pesanan, item: item),
+    builder: (_) => _FormUlasan(pesanan: pesanan, item: item, awal: awal),
   );
 }
 
@@ -730,7 +749,10 @@ class _FormUlasan extends StatefulWidget {
   final Pesanan pesanan;
   final CartItem item;
 
-  const _FormUlasan({required this.pesanan, required this.item});
+  /// Diisi kalau mengubah ulasan yang sudah ada.
+  final Ulasan? awal;
+
+  const _FormUlasan({required this.pesanan, required this.item, this.awal});
 
   @override
   State<_FormUlasan> createState() => _FormUlasanState();
@@ -745,8 +767,64 @@ class _FormUlasanState extends State<_FormUlasan> {
     'Sangat bagus',
   ];
 
-  final _komentar = TextEditingController();
-  int _nilai = 0;
+  late final _komentar = TextEditingController(text: widget.awal?.komentar);
+  late int _nilai = widget.awal?.bintang ?? 0;
+  bool _memproses = false;
+
+  void _kabar(String teks) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(teks)));
+
+  Future<void> _simpanUbahan() async {
+    setState(() => _memproses = true);
+    try {
+      await UlasanModel.instance.ubah(
+        widget.awal!,
+        bintang: _nilai,
+        komentar: _komentar.text,
+      );
+      if (!mounted) return;
+      _kabar('Ulasan diperbarui');
+      Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _memproses = false);
+      _kabar('Gagal menyimpan ulasan. Coba lagi.');
+    }
+  }
+
+  Future<void> _hapus() async {
+    final ya = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Hapus ulasan?', style: Huruf.judul(ctx, 20)),
+        content: const Text('Ulasan dan balasan penjualnya akan dihapus.'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Batal'),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            style: TextButton.styleFrom(foregroundColor: Colors.red.shade400),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (ya != true || !mounted) return;
+    setState(() => _memproses = true);
+    try {
+      await UlasanModel.instance.hapus(widget.awal!);
+      if (!mounted) return;
+      _kabar('Ulasan dihapus');
+      Navigator.pop(context);
+    } catch (_) {
+      if (!mounted) return;
+      setState(() => _memproses = false);
+      _kabar('Gagal menghapus ulasan.');
+    }
+  }
 
   @override
   void dispose() {
@@ -876,11 +954,82 @@ class _FormUlasanState extends State<_FormUlasan> {
             ),
             const SizedBox(height: 8),
             TombolUtama(
-              teks: 'Kirim ulasan',
-              onPressed: _nilai == 0 ? null : _kirim,
+              teks: widget.awal == null ? 'Kirim ulasan' : 'Simpan perubahan',
+              memuat: _memproses,
+              onPressed: _nilai == 0 || _memproses
+                  ? null
+                  : (widget.awal == null ? _kirim : _simpanUbahan),
             ),
+            if (widget.awal != null)
+              Center(
+                child: TextButton.icon(
+                  onPressed: _memproses ? null : _hapus,
+                  style: TextButton.styleFrom(
+                    foregroundColor: Colors.red.shade400,
+                  ),
+                  icon: const Icon(Icons.delete_outline, size: 18),
+                  label: const Text('Hapus ulasan'),
+                ),
+              ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Tombol hapus di halaman produk: untuk pemilik ulasan dan admin.
+/// (Mengubah ulasan dilakukan dari Pesanan saya > Lacak pesanan.)
+class _AksiHapus extends StatelessWidget {
+  final Ulasan ulasan;
+
+  const _AksiHapus({required this.ulasan});
+
+  @override
+  Widget build(BuildContext context) {
+    final uid = AuthService.instance.uid;
+    final milikku = uid != null && ulasan.uid == uid;
+    final admin = ProfilService.instance.adalahAdmin;
+    if (ulasan.id.isEmpty || !(milikku || admin)) return const SizedBox();
+    return Align(
+      alignment: Alignment.centerRight,
+      child: TextButton.icon(
+        style: TextButton.styleFrom(foregroundColor: Colors.red.shade400),
+        icon: const Icon(Icons.delete_outline, size: 17),
+        label: Text(milikku ? 'Hapus ulasanku' : 'Hapus (admin)'),
+        onPressed: () async {
+          final ya = await showDialog<bool>(
+            context: context,
+            builder: (ctx) => AlertDialog(
+              title: Text('Hapus ulasan?', style: Huruf.judul(ctx, 20)),
+              content: Text(
+                milikku
+                    ? 'Ulasanmu akan dihapus dari produk ini.'
+                    : 'Ulasan dari ${ulasan.nama} akan dihapus permanen.',
+              ),
+              actions: [
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, false),
+                  child: const Text('Batal'),
+                ),
+                TextButton(
+                  onPressed: () => Navigator.pop(ctx, true),
+                  child: const Text('Hapus'),
+                ),
+              ],
+            ),
+          );
+          if (ya != true || !context.mounted) return;
+          final m = ScaffoldMessenger.of(context);
+          try {
+            await UlasanModel.instance.hapus(ulasan);
+            m.showSnackBar(const SnackBar(content: Text('Ulasan dihapus')));
+          } catch (_) {
+            m.showSnackBar(
+              const SnackBar(content: Text('Gagal menghapus ulasan.')),
+            );
+          }
+        },
       ),
     );
   }
