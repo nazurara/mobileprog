@@ -1,15 +1,17 @@
 import 'package:flutter/material.dart';
 
-import '../../widgets/kartu_info_chat.dart';
 import '../../data/chat_data.dart';
 import '../../data/keranjang_data.dart' show formatJam;
+import '../../data/pesanan_data.dart';
 import '../../data/umkm_data.dart';
 import '../../pages/pesan_page.dart' show labelWaktu;
 import '../../theme/app_theme.dart';
+import '../../widgets/kartu_info_chat.dart';
 import '../../widgets/tekan.dart';
 import '../../widgets/ui_dasar.dart';
 import '../komponen_panel.dart';
 import '../panel_data.dart';
+import 'pesanan_masuk_page.dart' show bukaDetailPesananPanel;
 
 // =====================================================================
 //  CHAT PENJUAL: daftar chat dari pembeli + halaman balas
@@ -349,7 +351,21 @@ class _Gelembung extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (pesan.infoPesanan) return KartuInfoChat(pesan: pesan);
+    if (pesan.infoPesanan) {
+      return KartuInfoChat(
+        pesan: pesan,
+        labelTombol: 'Lihat pesanan',
+        onBuka: (id) async {
+          final p = await PesananService.ambil(id);
+          if (!context.mounted) return;
+          if (p == null) {
+            kabar(context, 'Pesanan tidak ditemukan.');
+            return;
+          }
+          await bukaDetailPesananPanel(context, p);
+        },
+      );
+    }
     final w = context.wm;
     final kanan = !pesan.dariSaya; // dari penjual
     return Align(

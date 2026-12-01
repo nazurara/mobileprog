@@ -32,11 +32,17 @@ class PesanChat {
   final bool otomatis;
   final int? produkId;
 
-  /// "teks" (biasa) atau "batal" (kartu info pesanan dibatalkan).
+  /// "teks" (biasa) atau kartu pesanan:
+  /// "dibuat" | "dikemas" | "dikirim" | "selesai" | "batal".
   final String jenis;
 
   /// Judul kartu info, mis. "Pesanan WM-1234 dibatalkan".
   final String judul;
+
+  /// Data kartu pesanan (kosong untuk pesan biasa / kartu lama).
+  final String pesananId;
+  final List<BarangKartu> barang;
+  final int total;
 
   const PesanChat({
     required this.dari,
@@ -46,6 +52,9 @@ class PesanChat {
     this.produkId,
     this.jenis = 'teks',
     this.judul = '',
+    this.pesananId = '',
+    this.barang = const [],
+    this.total = 0,
   });
 
   bool get infoPesanan => jenis != 'teks';
@@ -62,6 +71,12 @@ class PesanChat {
     produkId: (m['produkId'] as num?)?.toInt(),
     jenis: '${m['jenis'] ?? 'teks'}',
     judul: '${m['judul'] ?? ''}',
+    pesananId: '${m['pesananId'] ?? ''}',
+    barang: [
+      for (final b in (m['barang'] as List?) ?? const [])
+        if (b is Map) BarangKartu.fromMap(b),
+    ],
+    total: (m['total'] as num?)?.toInt() ?? 0,
   );
 
   Map<String, dynamic> toMap() => {
@@ -72,7 +87,44 @@ class PesanChat {
     'produkId': produkId,
     if (jenis != 'teks') 'jenis': jenis,
     if (judul.isNotEmpty) 'judul': judul,
+    if (pesananId.isNotEmpty) 'pesananId': pesananId,
+    if (barang.isNotEmpty) 'barang': barang.map((b) => b.toMap()).toList(),
+    if (total > 0) 'total': total,
   };
+}
+
+/// Ringkasan satu barang di kartu pesanan chat (disalin saat kartu dibuat,
+/// supaya tetap tampil walau produknya diubah/dihapus).
+class BarangKartu {
+  final int produkId;
+  final String nama;
+  final String varian;
+  final int jumlah;
+  final String gambar;
+
+  const BarangKartu({
+    required this.produkId,
+    required this.nama,
+    required this.varian,
+    required this.jumlah,
+    this.gambar = '',
+  });
+
+  Map<String, dynamic> toMap() => {
+    'produkId': produkId,
+    'nama': nama,
+    'varian': varian,
+    'jumlah': jumlah,
+    'gambar': gambar,
+  };
+
+  static BarangKartu fromMap(Map m) => BarangKartu(
+    produkId: (m['produkId'] as num?)?.toInt() ?? 0,
+    nama: '${m['nama'] ?? ''}',
+    varian: '${m['varian'] ?? ''}',
+    jumlah: (m['jumlah'] as num?)?.toInt() ?? 1,
+    gambar: '${m['gambar'] ?? ''}',
+  );
 }
 
 class RingkasanChat {
@@ -344,6 +396,9 @@ class ChatInfoService {
     required String jenis,
     required String judul,
     required String isi,
+    String pesananId = '',
+    List<BarangKartu> barang = const [],
+    int total = 0,
   }) async {
     final dok = FirebaseFirestore.instance
         .collection('chat')
@@ -355,6 +410,9 @@ class ChatInfoService {
       otomatis: true,
       jenis: jenis,
       judul: judul,
+      pesananId: pesananId,
+      barang: barang,
+      total: total,
     );
     await dok.set({
       'uid': uidPembeli,

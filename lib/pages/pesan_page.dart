@@ -1,19 +1,20 @@
-import 'umkm_page.dart' show LogoToko;
-
 import 'package:flutter/material.dart';
 
-import '../widgets/kartu_info_chat.dart';
 import '../data/chat_data.dart';
 import '../data/keranjang_data.dart' show formatJam, formatRupiah;
+import '../data/pesanan_data.dart' show PesananModel, PesananService;
 import '../data/umkm_data.dart';
 import '../models/product.dart';
 import '../models/umkm.dart';
 import '../services/katalog_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
+import '../widgets/kartu_info_chat.dart';
 import '../widgets/minta_masuk.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
+import 'lacak_pesanan_page.dart';
+import 'umkm_page.dart' show LogoToko;
 
 // =====================================================================
 //  PESAN SANAK (daftar chat ke 6 UMKM) + HALAMAN CHAT
@@ -687,7 +688,13 @@ class _Gelembung extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    if (pesan.infoPesanan) return KartuInfoChat(pesan: pesan);
+    if (pesan.infoPesanan) {
+      return KartuInfoChat(
+        pesan: pesan,
+        labelTombol: 'Lacak pesanan',
+        onBuka: (id) => bukaPesananDariChat(context, id),
+      );
+    }
     final w = context.wm;
     final saya = pesan.dariSaya;
     final lebarMaks = MediaQuery.sizeOf(context).width.clamp(0.0, 760.0) * 0.78;
@@ -835,4 +842,20 @@ class _SedangMengetikState extends State<_SedangMengetik>
         ? Curves.easeOut.transform(x * 2)
         : Curves.easeIn.transform((1 - x) * 2);
   }
+}
+
+/// Membuka Lacak pesanan dari kartu di chat.
+Future<void> bukaPesananDariChat(BuildContext context, String id) async {
+  final p = PesananModel.instance.terbaru(id) ?? await PesananService.ambil(id);
+  if (!context.mounted) return;
+  if (p == null) {
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(const SnackBar(content: Text('Pesanan tidak ditemukan.')));
+    return;
+  }
+  await Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => LacakPesananPage(pesanan: p)),
+  );
 }

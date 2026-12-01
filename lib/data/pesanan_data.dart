@@ -7,7 +7,7 @@ import '../models/product.dart';
 import '../services/auth_service.dart';
 import '../services/katalog_service.dart';
 import '../services/serialisasi.dart';
-import 'chat_data.dart' show ChatInfoService;
+import 'chat_data.dart' show BarangKartu, ChatInfoService;
 import 'dummy_data.dart' show produkById;
 import 'notifikasi_data.dart';
 import 'umkm_data.dart' show umkmById;
@@ -331,6 +331,18 @@ class PesananService {
       );
     }
     await batch.commit();
+    // Kartu "Pesanan baru" di chat tiap toko.
+    for (final p in daftar) {
+      kirimKartuChat(
+        p,
+        'dibuat',
+        catatan: [
+          p.status == StatusPesanan.menunggu
+              ? 'Menunggu pembayaran'
+              : 'Siap diproses penjual',
+        ],
+      );
+    }
   }
 
   /// Mengubah status + mencatat riwayat. [resi] diisi saat dikirim.
@@ -339,7 +351,7 @@ class PesananService {
     StatusPesanan baru, {
     String ket = '',
     String? resi,
-  }) {
+  }) async {
     final r = RiwayatStatus(baru, DateTime.now(), ket);
     final batch = FirebaseFirestore.instance.batch();
     batch.update(koleksi.doc(p.id), {
@@ -349,7 +361,23 @@ class PesananService {
       'resi': ?resi,
     });
     _kabariPembeli(batch, p, baru, ket: ket, resi: resi);
-    return batch.commit();
+    await batch.commit();
+    if (baru == StatusPesanan.dikirim) {
+      kirimKartuChat(
+        p,
+        'dikirim',
+        catatan: [
+          'Kurir: ${p.kurir}',
+          if (resi != null && resi.isNotEmpty) 'No. resi: $resi',
+        ],
+      );
+    } else if (baru == StatusPesanan.selesai) {
+      kirimKartuChat(
+        p,
+        'selesai',
+        catatan: ['Terima kasih sudah berbelanja, sanak!'],
+      );
+    }
   }
 
   /// Notifikasi untuk pembeli kalau statusnya diubah orang lain
@@ -401,6 +429,62 @@ class PesananService {
         umkmId: p.umkmId,
       ),
     );
+  }
+
+  /// Mengambil satu kiriman dari Firestore (dipakai tombol di kartu chat).
+  static Future<Pesanan?> ambil(String id) async {
+    final d = await koleksi.doc(id).get();
+    final m = d.data();
+    return m == null ? null : Pesanan.fromMap(d.id, m);
+  }
+
+  /// Mengirim kartu pesanan (dengan foto barang) ke chat pembeli <-> toko.
+  /// [jenis]: dibuat | dikemas | dikirim | selesai | batal.
+  /// Gagal pun tidak mengganggu proses pesanan.
+  static Future<void> kirimKartuChat(
+    Pesanan p,
+    String jenis, {
+    List<String> catatan = const [],
+  }) async {
+    try {
+      final judul = switch (jenis) {
+        'dibuat' => 'Pesanan baru ${p.no}',
+        'dikemas' => 'Pesanan ${p.no} sedang dikemas',
+        'dikirim' => 'Pesanan ${p.no} dikirim',
+        'selesai' => 'Pesanan ${p.no} sudah diterima',
+        _ => 'Pesanan ${p.no} dibatalkan',
+      };
+      final barang = [
+        for (final b in p.barang)
+          BarangKartu(
+            produkId: b.produk.id,
+            nama: b.produk.nama,
+            varian: b.varian.label,
+            jumlah: b.jumlah,
+            gambar: b.produk.gambar,
+          ),
+      ];
+      // Teks cadangan (ringkasan & versi lama aplikasi).
+      final isi = [
+        for (final b in barang) '• ${b.nama} (${b.varian}) × ${b.jumlah}',
+        'Total ${rupiah(p.total)} • ${p.metodeBayar}',
+        ...catatan,
+      ].join('\n');
+      await ChatInfoService.kirim(
+        uidPembeli: p.uid,
+        namaPembeli: p.namaPembeli.isEmpty ? p.alamat.nama : p.namaPembeli,
+        umkmId: p.umkmId,
+        olehPembeli: AuthService.instance.uid == p.uid,
+        jenis: jenis,
+        judul: judul,
+        isi: isi,
+        pesananId: p.id,
+        barang: barang,
+        total: p.total,
+      );
+    } catch (e) {
+      debugPrint('kartu chat $jenis: $e');
+    }
   }
 
   /// Menyusun perubahan stok untuk [batch]: [tanda] -1 = kurangi, +1 = kembalikan.
@@ -475,32 +559,18 @@ class PesananService {
       refund: refund,
     );
     await batch.commit();
-    // Kartu info di chat pembeli <-> toko (gagal pun pembatalan tetap sah).
-    try {
-      final olehPembeli = AuthService.instance.uid == p.uid;
-      final barang = p.barang
-          .map((b) => '• ${b.produk.nama} (${b.varian.label}) × ${b.jumlah}')
-          .join('\n');
-      final alasan = ket.trim().isEmpty ? '-' : ket.trim();
-      await ChatInfoService.kirim(
-        uidPembeli: p.uid,
-        namaPembeli: p.namaPembeli.isEmpty ? p.alamat.nama : p.namaPembeli,
-        umkmId: p.umkmId,
-        olehPembeli: olehPembeli,
-        jenis: 'batal',
-        judul: 'Pesanan ${p.no} dibatalkan',
-        isi: [
-          barang,
-          'Total ${rupiah(p.total)} • ${p.metodeBayar}',
-          'Dibatalkan oleh ${olehPembeli ? 'pembeli' : 'penjual'}',
-          'Alasan: $alasan',
-          if (refund != null)
-            'Dana ${rupiah(refund.jumlah)} dikembalikan ke ${refund.tujuan} dalam 1-3 hari kerja.',
-        ].join('\n'),
-      );
-    } catch (e) {
-      debugPrint('chat info batal: $e');
-    }
+    // Kartu di chat pembeli <-> toko (gagal pun pembatalan tetap sah).
+    final olehPembeli = AuthService.instance.uid == p.uid;
+    kirimKartuChat(
+      p,
+      'batal',
+      catatan: [
+        'Dibatalkan oleh ${olehPembeli ? 'pembeli' : 'penjual'}',
+        'Alasan: ${ket.trim().isEmpty ? '-' : ket.trim()}',
+        if (refund != null)
+          'Dana ${rupiah(refund.jumlah)} dikembalikan ke ${refund.tujuan} dalam 1-3 hari kerja.',
+      ],
+    );
     return refund;
   }
 
@@ -535,6 +605,11 @@ class PesananService {
     _ubahStok(batch, p, -1);
     _kabariPembeli(batch, p, StatusPesanan.dikemas);
     await batch.commit();
+    kirimKartuChat(
+      p,
+      'dikemas',
+      catatan: ['Penjual sedang menyiapkan paketmu.'],
+    );
   }
 }
 
