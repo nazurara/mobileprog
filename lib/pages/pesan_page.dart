@@ -2,6 +2,7 @@ import 'umkm_page.dart' show LogoToko;
 
 import 'package:flutter/material.dart';
 
+import '../widgets/kartu_info_chat.dart';
 import '../data/chat_data.dart';
 import '../data/keranjang_data.dart' show formatJam, formatRupiah;
 import '../data/umkm_data.dart';
@@ -686,6 +687,7 @@ class _Gelembung extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (pesan.infoPesanan) return KartuInfoChat(pesan: pesan);
     final w = context.wm;
     final saya = pesan.dariSaya;
     final lebarMaks = MediaQuery.sizeOf(context).width.clamp(0.0, 760.0) * 0.78;

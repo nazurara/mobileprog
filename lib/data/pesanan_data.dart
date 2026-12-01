@@ -7,6 +7,7 @@ import '../models/product.dart';
 import '../services/auth_service.dart';
 import '../services/katalog_service.dart';
 import '../services/serialisasi.dart';
+import 'chat_data.dart' show ChatInfoService;
 import 'dummy_data.dart' show produkById;
 import 'notifikasi_data.dart';
 import 'umkm_data.dart' show umkmById;
@@ -474,6 +475,32 @@ class PesananService {
       refund: refund,
     );
     await batch.commit();
+    // Kartu info di chat pembeli <-> toko (gagal pun pembatalan tetap sah).
+    try {
+      final olehPembeli = AuthService.instance.uid == p.uid;
+      final barang = p.barang
+          .map((b) => '• ${b.produk.nama} (${b.varian.label}) × ${b.jumlah}')
+          .join('\n');
+      final alasan = ket.trim().isEmpty ? '-' : ket.trim();
+      await ChatInfoService.kirim(
+        uidPembeli: p.uid,
+        namaPembeli: p.namaPembeli.isEmpty ? p.alamat.nama : p.namaPembeli,
+        umkmId: p.umkmId,
+        olehPembeli: olehPembeli,
+        jenis: 'batal',
+        judul: 'Pesanan ${p.no} dibatalkan',
+        isi: [
+          barang,
+          'Total ${rupiah(p.total)} • ${p.metodeBayar}',
+          'Dibatalkan oleh ${olehPembeli ? 'pembeli' : 'penjual'}',
+          'Alasan: $alasan',
+          if (refund != null)
+            'Dana ${rupiah(refund.jumlah)} dikembalikan ke ${refund.tujuan} dalam 1-3 hari kerja.',
+        ].join('\n'),
+      );
+    } catch (e) {
+      debugPrint('chat info batal: $e');
+    }
     return refund;
   }
 

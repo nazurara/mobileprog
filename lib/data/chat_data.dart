@@ -32,13 +32,23 @@ class PesanChat {
   final bool otomatis;
   final int? produkId;
 
+  /// "teks" (biasa) atau "batal" (kartu info pesanan dibatalkan).
+  final String jenis;
+
+  /// Judul kartu info, mis. "Pesanan WM-1234 dibatalkan".
+  final String judul;
+
   const PesanChat({
     required this.dari,
     required this.teks,
     required this.waktu,
     this.otomatis = false,
     this.produkId,
+    this.jenis = 'teks',
+    this.judul = '',
   });
+
+  bool get infoPesanan => jenis != 'teks';
 
   bool get dariSaya => dari == 'pembeli';
 
@@ -50,6 +60,8 @@ class PesanChat {
     ),
     otomatis: m['otomatis'] == true,
     produkId: (m['produkId'] as num?)?.toInt(),
+    jenis: '${m['jenis'] ?? 'teks'}',
+    judul: '${m['judul'] ?? ''}',
   );
 
   Map<String, dynamic> toMap() => {
@@ -58,6 +70,8 @@ class PesanChat {
     'waktu': waktu.millisecondsSinceEpoch,
     'otomatis': otomatis,
     'produkId': produkId,
+    if (jenis != 'teks') 'jenis': jenis,
+    if (judul.isNotEmpty) 'judul': judul,
   };
 }
 
@@ -314,5 +328,44 @@ class Percakapan extends ChangeNotifier {
   @override
   void notifyListeners() {
     if (!_dibuang) super.notifyListeners();
+  }
+}
+
+/// Mengirim kartu info ke chat pembeli <-> UMKM tanpa membuka halaman chat.
+/// Dipakai saat pesanan dibatalkan (oleh pembeli, penjual, atau admin).
+class ChatInfoService {
+  ChatInfoService._();
+
+  static Future<void> kirim({
+    required String uidPembeli,
+    required String namaPembeli,
+    required String umkmId,
+    required bool olehPembeli,
+    required String jenis,
+    required String judul,
+    required String isi,
+  }) async {
+    final dok = FirebaseFirestore.instance
+        .collection('chat')
+        .doc('${uidPembeli}_$umkmId');
+    final p = PesanChat(
+      dari: olehPembeli ? 'pembeli' : 'penjual',
+      teks: isi,
+      waktu: DateTime.now(),
+      otomatis: true,
+      jenis: jenis,
+      judul: judul,
+    );
+    await dok.set({
+      'uid': uidPembeli,
+      'umkmId': umkmId,
+      if (namaPembeli.isNotEmpty) 'namaPembeli': namaPembeli,
+      'pesanTerakhir': judul,
+      'waktu': p.waktu.millisecondsSinceEpoch,
+      if (olehPembeli) 'belumDibacaPenjual': FieldValue.increment(1),
+      if (!olehPembeli) 'belumDibacaPembeli': FieldValue.increment(1),
+      if (!olehPembeli) 'adaBalasan': true,
+    }, SetOptions(merge: true));
+    await dok.collection('pesan').add(p.toMap());
   }
 }

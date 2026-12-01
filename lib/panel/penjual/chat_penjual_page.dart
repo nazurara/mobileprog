@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../widgets/kartu_info_chat.dart';
 import '../../data/chat_data.dart';
 import '../../data/keranjang_data.dart' show formatJam;
 import '../../data/umkm_data.dart';
@@ -348,6 +349,7 @@ class _Gelembung extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (pesan.infoPesanan) return KartuInfoChat(pesan: pesan);
     final w = context.wm;
     final kanan = !pesan.dariSaya; // dari penjual
     return Align(

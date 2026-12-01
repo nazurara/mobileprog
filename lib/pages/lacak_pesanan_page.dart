@@ -62,36 +62,11 @@ class _LacakPesananPageState extends State<LacakPesananPage> {
   }
 
   Future<void> _batalkan(Pesanan p) async {
-    final nama = umkmById(p.umkmId).nama;
-    final ya = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: Text('Batalkan pesanan?', style: Huruf.judul(ctx, 20)),
-        content: Text(
-          p.perluRefund
-              ? 'Kiriman dari $nama akan dibatalkan. Dana ${formatRupiah(p.total)} '
-                    'dikembalikan ke ${p.metodeBayar} dalam 1–3 hari kerja.'
-              : 'Kiriman dari $nama akan dibatalkan.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Tidak'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Ya, batalkan'),
-          ),
-        ],
-      ),
-    );
-    if (ya != true || !mounted) return;
+    final alasan = await pilihAlasanBatal(context, p);
+    if (alasan == null || !mounted) return;
     setState(() => _memproses = true);
     try {
-      final refund = await PesananService.batalkan(
-        p,
-        ket: 'Dibatalkan pembeli',
-      );
+      final refund = await PesananService.batalkan(p, ket: alasan);
       if (!mounted) return;
       ScaffoldMessenger.of(context)
         ..hideCurrentSnackBar()
@@ -1147,6 +1122,144 @@ class _KartuRefund extends StatelessWidget {
             ),
           ),
         ],
+      ),
+    );
+  }
+}
+
+/// Lembar pilihan alasan pembatalan. Hasil null = tidak jadi membatalkan.
+Future<String?> pilihAlasanBatal(BuildContext context, Pesanan p) {
+  return showModalBottomSheet<String>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    constraints: const BoxConstraints(maxWidth: 560),
+    builder: (_) => _LembarAlasan(pesanan: p),
+  );
+}
+
+class _LembarAlasan extends StatefulWidget {
+  final Pesanan pesanan;
+
+  const _LembarAlasan({required this.pesanan});
+
+  @override
+  State<_LembarAlasan> createState() => _LembarAlasanState();
+}
+
+class _LembarAlasanState extends State<_LembarAlasan> {
+  static const _pilihan = [
+    'Berubah pikiran',
+    'Salah pilih varian atau jumlah',
+    'Ingin mengganti alamat pengiriman',
+    'Ingin mengganti metode pembayaran',
+    'Waktu pengiriman terlalu lama',
+    'Lainnya',
+  ];
+
+  String? _dipilih;
+  final _lain = TextEditingController();
+
+  @override
+  void dispose() {
+    _lain.dispose();
+    super.dispose();
+  }
+
+  String? get _hasil {
+    if (_dipilih == null) return null;
+    if (_dipilih == 'Lainnya') {
+      final t = _lain.text.trim();
+      return t.isEmpty ? null : t;
+    }
+    return _dipilih;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final p = widget.pesanan;
+    final nama = umkmById(p.umkmId).nama;
+    return SafeArea(
+      child: SingleChildScrollView(
+        padding: EdgeInsets.fromLTRB(
+          22,
+          0,
+          22,
+          18 + MediaQuery.of(context).viewInsets.bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Batalkan pesanan?', style: Huruf.judul(context, 22)),
+            const SizedBox(height: 6),
+            Text(
+              p.perluRefund
+                  ? 'Kiriman dari $nama akan dibatalkan. Dana ${formatRupiah(p.total)} '
+                        'dikembalikan ke ${p.metodeBayar} dalam 1–3 hari kerja.'
+                  : 'Kiriman dari $nama akan dibatalkan.',
+              style: Huruf.isi(context, 13, warna: w.teksLembut, tinggi: 1.45),
+            ),
+            const SizedBox(height: 14),
+            Text(
+              'Kenapa dibatalkan?',
+              style: Huruf.isi(context, 14, tebal: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            RadioGroup<String>(
+              groupValue: _dipilih,
+              onChanged: (v) => setState(() => _dipilih = v),
+              child: Column(
+                children: [
+                  for (final a in _pilihan)
+                    RadioListTile<String>(
+                      value: a,
+                      contentPadding: EdgeInsets.zero,
+                      dense: true,
+                      title: Text(a, style: Huruf.isi(context, 13.5)),
+                    ),
+                ],
+              ),
+            ),
+            AnimatedSize(
+              duration: const Duration(milliseconds: 200),
+              child: _dipilih == 'Lainnya'
+                  ? Padding(
+                      padding: const EdgeInsets.only(top: 4, bottom: 8),
+                      child: TextField(
+                        controller: _lain,
+                        autofocus: true,
+                        maxLength: 120,
+                        onChanged: (_) => setState(() {}),
+                        decoration: const InputDecoration(
+                          hintText: 'Tulis alasannya…',
+                        ),
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+            const SizedBox(height: 6),
+            Text(
+              'Alasan ini dikirim ke penjual lewat chat.',
+              style: Huruf.isi(context, 12, warna: w.teksLembut),
+            ),
+            const SizedBox(height: 12),
+            TombolUtama(
+              teks: 'Batalkan pesanan',
+              onPressed: _hasil == null
+                  ? null
+                  : () => Navigator.pop(context, _hasil),
+            ),
+            const SizedBox(height: 6),
+            Center(
+              child: TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('Tidak jadi'),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
