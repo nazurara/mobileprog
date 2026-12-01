@@ -1,46 +1,52 @@
 <!DOCTYPE html>
-<html>
+<html lang="id">
 <head>
   <!--
-    If you are serving your web app in a path other than the root, change the
-    href value below to reflect the base path you are serving from.
-
-    The path provided below has to start and end with a slash "/" in order for
-    it to work correctly.
-
-    For more details:
-    * https://developer.mozilla.org/en-US/docs/Web/HTML/Element/base
-
-    This is a placeholder for base href that will be replaced by the value of
-    the `--base-href` argument provided to `flutter build`.
+    $FLUTTER_BASE_HREF diganti otomatis saat build (jangan diubah).
+    Di GitHub Pages menjadi "/mobileprog/".
   -->
   <base href="$FLUTTER_BASE_HREF">
 
   <meta charset="UTF-8">
   <meta content="IE=Edge" http-equiv="X-UA-Compatible">
-  <meta name="description" content="A new Flutter project.">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
 
-  <!-- iOS meta tags & icons -->
+  <!-- ===== Judul, deskripsi, warna ===== -->
+  <title>Warung Minang | Oleh-oleh khas Sumatera Barat</title>
+  <meta name="description" content="Belanja oleh-oleh asli dari 6 UMKM pilihan Ranah Minang: rendang, keripik, kawa daun, songket, dan kerajinan.">
+  <meta name="theme-color" content="#771E36">
+
+  <!-- ===== Pratinjau saat link dibagikan (WhatsApp, Telegram, dll.) ===== -->
+  <meta property="og:type" content="website">
+  <meta property="og:site_name" content="Warung Minang">
+  <meta property="og:title" content="Warung Minang | Oleh-oleh khas Sumatera Barat">
+  <meta property="og:description" content="Belanja oleh-oleh asli dari 6 UMKM pilihan Ranah Minang: rendang, keripik, kawa daun, songket, dan kerajinan.">
+  <meta property="og:url" content="https://nazurara.github.io/mobileprog/">
+  <meta property="og:image" content="https://nazurara.github.io/mobileprog/og-image.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:locale" content="id_ID">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:image" content="https://nazurara.github.io/mobileprog/og-image.png">
+
+  <!-- ===== Bisa dipasang di layar utama HP seperti aplikasi ===== -->
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="black">
-  <meta name="apple-mobile-web-app-title" content="mobileprog">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Warung Minang">
   <link rel="apple-touch-icon" href="icons/Icon-192.png">
-
-  <!-- Favicon -->
-  <link rel="icon" type="image/png" href="favicon.png"/>
-
-  <title>mobileprog</title>
+  <link rel="icon" type="image/png" href="favicon.png">
   <link rel="manifest" href="manifest.json">
+
+  <style>
+    /* Latar krem selama aplikasi dimuat (bukan putih polos). */
+    html, body { margin: 0; height: 100%; background: #FAF7F2; }
+    @media (prefers-color-scheme: dark) {
+      html, body { background: #1C1316; }
+    }
+  </style>
 </head>
 <body>
-  <!--
-    You can customize the "flutter_bootstrap.js" script.
-    This is useful to provide a custom configuration to the Flutter loader
-    or to give the user feedback during the initialization process.
-
-    For more details:
-    * https://docs.flutter.dev/platform-integration/web/initialization
-  -->
   <script src="flutter_bootstrap.js" async></script>
 </body>
 </html>

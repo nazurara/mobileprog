@@ -1,12 +1,18 @@
 {
-    "name": "mobileprog",
-    "short_name": "mobileprog",
+    "name": "Warung Minang",
+    "short_name": "Warung Minang",
+    "description": "Oleh-oleh khas Sumatera Barat dari 6 UMKM pilihan.",
     "start_url": ".",
+    "scope": ".",
     "display": "standalone",
+    "orientation": "portrait-primary",
     "background_color": "#8B1E2D",
     "theme_color": "#8B1E2D",
-    "description": "A new Flutter project.",
-    "orientation": "portrait-primary",
+    "lang": "id",
+    "categories": [
+        "shopping",
+        "food"
+    ],
     "prefer_related_applications": false,
     "icons": [
         {
