@@ -1,0 +1,49 @@
+# Membangun versi web Warung Minang lalu mengonlinekannya di GitHub Pages.
+# Jalan otomatis setiap push ke branch main (bisa juga dijalankan manual
+# dari tab Actions > "Deploy web ke GitHub Pages" > Run workflow).
+name: Deploy web ke GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+
+      - run: flutter pub get
+
+      # Alamat GitHub Pages: https://<akun>.github.io/<nama-repo>/
+      # jadi base-href harus "/<nama-repo>/".
+      - run: flutter build web --release --base-href "/${{ github.event.repository.name }}/"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
