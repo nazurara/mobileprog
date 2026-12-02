@@ -448,7 +448,7 @@ class PesananService {
   }) async {
     try {
       final judul = switch (jenis) {
-        'dibuat' => 'Pesanan baru ${p.no}',
+        'dibuat' => 'Konfirmasi pesanan',
         'dikemas' => 'Pesanan ${p.no} sedang dikemas',
         'dikirim' => 'Pesanan ${p.no} dikirim',
         'selesai' => 'Pesanan ${p.no} sudah diterima',
@@ -481,6 +481,8 @@ class PesananService {
         pesananId: p.id,
         barang: barang,
         total: p.total,
+        telp: jenis == 'dibuat' ? p.alamat.telp : '',
+        alamat: jenis == 'dibuat' ? p.alamat.lengkap : '',
       );
     } catch (e) {
       debugPrint('kartu chat $jenis: $e');

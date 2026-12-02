@@ -89,6 +89,9 @@ class Umkm {
 
   bool get punyaLokasi => lat != null && lng != null;
 
+  /// (Cadangan, belum dipakai) saklar balasan asisten.
+  final bool balasAI;
+
   const Umkm({
     required this.id,
     required this.nama,
@@ -110,6 +113,7 @@ class Umkm {
     this.lat,
     this.lng,
     this.terjual = 0,
+    this.balasAI = true,
   });
 
   /// Data Firestore lama belum punya beberapa kolom (tanya-jawab, lokasi):
@@ -134,6 +138,7 @@ class Umkm {
     lat: lat ?? a.lat,
     lng: lng ?? a.lng,
     terjual: terjual,
+    balasAI: balasAI,
   );
 
   /// "Bukittinggi • UMKM terkurasi"
@@ -164,6 +169,7 @@ class Umkm {
     lat: (m['lat'] as num?)?.toDouble(),
     lng: (m['lng'] as num?)?.toDouble(),
     terjual: (m['terjual'] as num?)?.toInt() ?? 0,
+    balasAI: m['balasAI'] != false,
   );
 
   Map<String, dynamic> toMap() => {
@@ -185,5 +191,6 @@ class Umkm {
     'lat': ?lat,
     'lng': ?lng,
     'terjual': terjual,
+    'balasAI': balasAI,
   };
 }

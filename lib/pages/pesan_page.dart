@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 
 import '../data/chat_data.dart';
 import '../data/keranjang_data.dart' show formatJam, formatRupiah;
-import '../data/pesanan_data.dart' show PesananModel, PesananService;
+import '../data/asisten_toko.dart';
+import '../data/pesanan_data.dart';
+import '../data/notifikasi_data.dart';
 import '../data/umkm_data.dart';
 import '../models/product.dart';
 import '../models/umkm.dart';
@@ -14,7 +16,9 @@ import '../widgets/minta_masuk.dart';
 import '../widgets/tekan.dart';
 import '../widgets/ui_dasar.dart';
 import 'lacak_pesanan_page.dart';
-import 'umkm_page.dart' show LogoToko;
+import 'notifikasi_page.dart' show NotifikasiPage, bukaNotifikasi;
+import 'riwayat_pesanan_page.dart' show PesananSayaPage;
+import 'umkm_page.dart' show LogoToko, bukaProfilUmkm;
 
 // =====================================================================
 //  PESAN SANAK (daftar chat ke 6 UMKM) + HALAMAN CHAT
@@ -113,6 +117,8 @@ class _PesanPageState extends State<PesanPage> {
           listenable: Listenable.merge([
             ChatModel.instance,
             KatalogService.instance,
+            NotifikasiModel.instance,
+            PesananModel.instance,
           ]),
           builder: (context, _) {
             final chat = ChatModel.instance;
@@ -146,6 +152,13 @@ class _PesanPageState extends State<PesanPage> {
                     if (tb == null) return -1;
                     return tb.compareTo(ta);
                   });
+
+            final notif = NotifikasiModel.instance.daftar
+                .where((n) => n.jenis == JenisNotifikasi.pesanan)
+                .take(3)
+                .toList();
+            final tampilPembaruan =
+                notif.isNotEmpty && kata.isEmpty && !_belumDibaca;
 
             return ListView(
               padding: EdgeInsets.fromLTRB(tepi, 8, tepi, 24),
@@ -190,7 +203,26 @@ class _PesanPageState extends State<PesanPage> {
                           ),
                         ],
                       ),
-                      const SizedBox(height: 16),
+
+                      // ----- Pembaruan toko -----
+                      if (tampilPembaruan) ...[
+                        const SizedBox(height: 20),
+                        _JudulBagian(
+                          'Pembaruan toko',
+                          aksi: 'Lainnya',
+                          onAksi: () => Navigator.push(
+                            context,
+                            MaterialPageRoute(
+                              builder: (_) => const NotifikasiPage(),
+                            ),
+                          ),
+                        ),
+                        for (final n in notif) _BarisPembaruan(notif: n),
+                      ],
+
+                      // ----- Chat -----
+                      const SizedBox(height: 20),
+                      const _JudulBagian('Chat'),
                       if (daftar.isEmpty)
                         Padding(
                           padding: const EdgeInsets.all(32),
@@ -206,14 +238,11 @@ class _PesanPageState extends State<PesanPage> {
                           ),
                         ),
                       for (var i = 0; i < daftar.length; i++)
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 12),
-                          child: MunculPelan(
-                            jeda: i * 50,
-                            child: _BarisChat(
-                              umkm: daftar[i],
-                              ringkasan: chat.ringkasan(daftar[i].id),
-                            ),
+                        MunculPelan(
+                          jeda: i * 40,
+                          child: _BarisChat(
+                            umkm: daftar[i],
+                            ringkasan: chat.ringkasan(daftar[i].id),
                           ),
                         ),
                     ],
@@ -222,6 +251,145 @@ class _PesanPageState extends State<PesanPage> {
               ],
             );
           },
+        ),
+      ),
+    );
+  }
+}
+
+class _JudulBagian extends StatelessWidget {
+  final String judul;
+  final String? aksi;
+  final VoidCallback? onAksi;
+
+  const _JudulBagian(this.judul, {this.aksi, this.onAksi});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 6),
+      child: Row(
+        children: [
+          Expanded(
+            child: Text(
+              judul,
+              style: Huruf.isi(context, 15.5, tebal: FontWeight.w800),
+            ),
+          ),
+          if (aksi != null)
+            Tekan(
+              onTap: onAksi,
+              child: Row(
+                children: [
+                  Text(
+                    aksi!,
+                    style: Huruf.isi(context, 12.5, warna: w.teksLembut),
+                  ),
+                  Icon(
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: w.teksLembut,
+                  ),
+                ],
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// Satu baris "Pembaruan toko": foto barang pesanan + judul + isi.
+class _BarisPembaruan extends StatelessWidget {
+  final Notifikasi notif;
+  const _BarisPembaruan({required this.notif});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final n = notif;
+    final p = n.pesananId == null
+        ? null
+        : PesananModel.instance.terbaru(n.pesananId!);
+    final produk = (p != null && p.barang.isNotEmpty)
+        ? p.barang.first.produk
+        : null;
+
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
+      onTap: () => bukaNotifikasi(context, n),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 8),
+        child: Row(
+          children: [
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                produk != null
+                    ? FotoProduk(produk: produk, ukuran: 50, sudut: 12)
+                    : Container(
+                        width: 50,
+                        height: 50,
+                        decoration: BoxDecoration(
+                          color: w.lembut,
+                          borderRadius: BorderRadius.circular(12),
+                        ),
+                        child: Icon(n.ikon, color: w.aksen),
+                      ),
+                if (!n.dibaca)
+                  Positioned(
+                    right: -2,
+                    top: -2,
+                    child: Container(
+                      width: 10,
+                      height: 10,
+                      decoration: BoxDecoration(
+                        color: Colors.red.shade500,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: w.kartu, width: 1.5),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          n.judul,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Huruf.isi(
+                            context,
+                            13.5,
+                            tebal: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        labelWaktu(n.waktu, pisah: false),
+                        style: Huruf.isi(context, 11, warna: w.teksLembut),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 3),
+                  Text(
+                    n.isi.replaceAll('\n', ' '),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Huruf.isi(context, 12.5, warna: w.teksLembut),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
     );
@@ -260,6 +428,7 @@ class _Chip extends StatelessWidget {
   }
 }
 
+/// Satu baris chat: logo, nama, pesan terakhir, jam, lencana belum dibaca.
 class _BarisChat extends StatelessWidget {
   final Umkm umkm;
   final RingkasanChat? ringkasan;
@@ -272,73 +441,104 @@ class _BarisChat extends StatelessWidget {
     final r = ringkasan;
     final belum = r?.belumDibaca ?? 0;
 
-    return Kartu(
-      padding: const EdgeInsets.all(12),
+    return InkWell(
+      borderRadius: BorderRadius.circular(12),
       onTap: () => bukaChat(context, umkm),
-      child: Row(
-        children: [
-          LogoToko(umkm: umkm, ukuran: 56, bingkai: false),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  umkm.nama,
-                  style: Huruf.isi(context, 14.5, tebal: FontWeight.w700),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  (r?.pesanTerakhir ?? umkm.pesanOtomatis).replaceAll(
-                    '\n',
-                    ' ',
+      child: Padding(
+        padding: const EdgeInsets.symmetric(vertical: 9),
+        child: Row(
+          children: [
+            LogoToko(umkm: umkm, ukuran: 52, bingkai: false),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          umkm.nama,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Huruf.isi(
+                            context,
+                            14.5,
+                            tebal: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                      if (r != null)
+                        Text(
+                          labelWaktu(r.waktu, pisah: false),
+                          style: Huruf.isi(
+                            context,
+                            11,
+                            warna: belum > 0 ? w.aksen : w.teksLembut,
+                          ),
+                        ),
+                    ],
                   ),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Huruf.isi(
-                    context,
-                    12.5,
-                    warna: belum > 0 ? w.teks : w.teksLembut,
-                    tebal: belum > 0 ? FontWeight.w600 : FontWeight.w400,
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          r == null
+                              ? 'Mulai chat · dibalas otomatis'
+                              : r.pesanTerakhir.replaceAll('\n', ' '),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: Huruf.isi(
+                            context,
+                            12.5,
+                            warna: belum > 0 ? w.teks : w.teksLembut,
+                            tebal: belum > 0
+                                ? FontWeight.w600
+                                : FontWeight.w400,
+                          ),
+                        ),
+                      ),
+                      if (belum > 0) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          constraints: const BoxConstraints(minWidth: 20),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 6,
+                            vertical: 2,
+                          ),
+                          decoration: BoxDecoration(
+                            color: Colors.red.shade500,
+                            borderRadius: BorderRadius.circular(12),
+                          ),
+                          child: Text(
+                            belum > 99 ? '99+' : '$belum',
+                            textAlign: TextAlign.center,
+                            style: Huruf.isi(
+                              context,
+                              11,
+                              warna: Colors.white,
+                              tebal: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ),
-                const SizedBox(height: 3),
-                Text(
-                  r == null ? 'Balasan otomatis' : labelWaktu(r.waktu),
-                  style: Huruf.isi(
-                    context,
-                    11,
-                    warna: r == null ? w.emas : w.teksLembut,
-                  ),
-                ),
-              ],
-            ),
-          ),
-          if (belum > 0)
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-              decoration: BoxDecoration(
-                color: w.aksen,
-                borderRadius: BorderRadius.circular(12),
+                ],
               ),
-              child: Text(
-                '$belum',
-                style: Huruf.isi(
-                  context,
-                  11,
-                  warna: Colors.white,
-                  tebal: FontWeight.w700,
-                ),
-              ),
             ),
-        ],
+          ],
+        ),
       ),
     );
   }
 }
 
 // =====================================================================
-//  HALAMAN CHAT
+//  HALAMAN CHAT (gaya marketplace)
+//  Kepala toko, gelembung dengan avatar, kartu pesanan, menu bantuan
+//  chatbot, dan tombol cepat Lacak paket / Ubah alamat / Batalkan.
 // =====================================================================
 
 class ChatPage extends StatefulWidget {
@@ -366,6 +566,7 @@ class _ChatPageState extends State<ChatPage> {
   void initState() {
     super.initState();
     _chat.addListener(_keBawah);
+    _teks.addListener(() => setState(() {}));
   }
 
   @override
@@ -395,7 +596,7 @@ class _ChatPageState extends State<ChatPage> {
   Future<void> _kirim([String? isi]) async {
     final t = (isi ?? _teks.text).trim();
     if (t.isEmpty) return;
-    _teks.clear();
+    if (isi == null) _teks.clear();
     try {
       await _chat.kirim(t);
     } catch (_) {
@@ -408,91 +609,137 @@ class _ChatPageState extends State<ChatPage> {
     }
   }
 
+  void _bukaPesanan(Pesanan p) => Navigator.push(
+    context,
+    MaterialPageRoute(builder: (_) => LacakPesananPage(pesanan: p)),
+  );
+
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
     final u = widget.umkm;
     final p = widget.produk;
-    final sapaan = u.pemilik.isNotEmpty
-        ? u.pemilik.split(' ').first
-        : 'penjual';
 
     return Scaffold(
       body: SafeArea(
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 760),
-            child: Column(
-              children: [
-                // ----- Kepala -----
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 16, 8),
-                  child: Row(
-                    children: [
-                      TombolBulat(
-                        ikon: Icons.arrow_back_ios_new_rounded,
-                        tanpaLatar: true,
-                        tooltip: 'Kembali',
-                        onTap: () => Navigator.maybePop(context),
-                      ),
-                      const SizedBox(width: 4),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(u.nama, style: Huruf.judul(context, 20)),
-                            Text(
-                              u.keterangan,
-                              style: Huruf.isi(
-                                context,
-                                11.5,
-                                warna: w.teksLembut,
-                              ),
-                            ),
-                            const SizedBox(height: 2),
-                            Text(
-                              'BALASAN OTOMATIS AKTIF',
-                              style: Huruf.label(context, ukuran: 9),
-                            ),
-                          ],
-                        ),
-                      ),
-                      if (u.terverifikasi)
-                        Icon(Icons.verified_outlined, color: w.hijau),
-                    ],
-                  ),
-                ),
-                Divider(height: 1, color: w.garis),
+            child: ListenableBuilder(
+              listenable: Listenable.merge([_chat, PesananModel.instance]),
+              builder: (context, _) {
+                final pesan = _chat.pesan;
+                final pesanan = _chat.pesananDiToko;
+                final aktif = pesanan
+                    .where(
+                      (x) =>
+                          x.status != StatusPesanan.selesai &&
+                          x.status != StatusPesanan.dibatalkan,
+                    )
+                    .toList();
+                final terakhir = aktif.isNotEmpty
+                    ? aktif.first
+                    : (pesanan.isNotEmpty ? pesanan.first : null);
+                final menu = AsistenToko.menu(u, pesanan);
 
-                // ----- Isi percakapan -----
-                Expanded(
-                  child: ListenableBuilder(
-                    listenable: _chat,
-                    builder: (context, _) {
-                      final pesan = _chat.pesan;
-                      return ListView(
+                return Column(
+                  children: [
+                    // ----- Kepala -----
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(8, 8, 8, 8),
+                      child: Row(
+                        children: [
+                          TombolBulat(
+                            ikon: Icons.arrow_back_ios_new_rounded,
+                            tanpaLatar: true,
+                            tooltip: 'Kembali',
+                            onTap: () => Navigator.maybePop(context),
+                          ),
+                          Tekan(
+                            onTap: () => bukaProfilUmkm(context, u),
+                            child: Row(
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.all(2),
+                                  decoration: BoxDecoration(
+                                    shape: BoxShape.circle,
+                                    border: Border.all(
+                                      color: w.aksen,
+                                      width: 1.5,
+                                    ),
+                                  ),
+                                  child: LogoToko(
+                                    umkm: u,
+                                    ukuran: 40,
+                                    bingkai: false,
+                                  ),
+                                ),
+                                const SizedBox(width: 10),
+                              ],
+                            ),
+                          ),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        u.nama,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: Huruf.isi(
+                                          context,
+                                          16,
+                                          tebal: FontWeight.w800,
+                                        ),
+                                      ),
+                                    ),
+                                    if (u.terverifikasi) ...[
+                                      const SizedBox(width: 4),
+                                      Icon(
+                                        Icons.verified,
+                                        size: 16,
+                                        color: w.hijau,
+                                      ),
+                                    ],
+                                  ],
+                                ),
+                                Text(
+                                  'Biasanya merespons dalam beberapa jam',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: Huruf.isi(
+                                    context,
+                                    11.5,
+                                    warna: w.teksLembut,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                          TombolBulat(
+                            ikon: Icons.storefront_outlined,
+                            tanpaLatar: true,
+                            tooltip: 'Kunjungi toko',
+                            onTap: () => bukaProfilUmkm(context, u),
+                          ),
+                        ],
+                      ),
+                    ),
+                    Divider(height: 1, color: w.garis),
+
+                    // ----- Isi percakapan -----
+                    Expanded(
+                      child: ListView(
                         controller: _gulir,
-                        padding: const EdgeInsets.fromLTRB(16, 16, 16, 12),
+                        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
                         children: [
                           if (p != null) ...[
                             _KartuProduk(produk: p),
-                            const SizedBox(height: 16),
+                            const SizedBox(height: 12),
                           ],
-                          if (pesan.isEmpty && !_chat.mengetik)
-                            Padding(
-                              padding: const EdgeInsets.symmetric(vertical: 24),
-                              child: Text(
-                                'Mulai percakapan dengan ${u.nama}. '
-                                'Pesan pertama akan langsung dibalas otomatis.',
-                                textAlign: TextAlign.center,
-                                style: Huruf.isi(
-                                  context,
-                                  12.5,
-                                  warna: w.teksLembut,
-                                  tinggi: 1.5,
-                                ),
-                              ),
-                            ),
                           for (var i = 0; i < pesan.length; i++) ...[
                             if (i == 0 ||
                                 pesan[i].waktu
@@ -500,118 +747,144 @@ class _ChatPageState extends State<ChatPage> {
                                         .inMinutes >
                                     30)
                               _Pemisah(teks: labelWaktu(pesan[i].waktu)),
-                            _Gelembung(pesan: pesan[i], umkm: u),
+                            _BarisPesan(
+                              pesan: pesan[i],
+                              umkm: u,
+                              // Avatar hanya di pesan pertama satu rangkaian.
+                              avatar:
+                                  i == 0 ||
+                                  pesan[i - 1].dariSaya ||
+                                  pesan[i - 1].bot != pesan[i].bot ||
+                                  pesan[i - 1].infoPesanan !=
+                                      pesan[i].infoPesanan,
+                            ),
                           ],
-                          if (_chat.mengetik) const _SedangMengetik(),
-                          const SizedBox(height: 8),
-                          if (_chat.pertanyaanTersisa.isNotEmpty) ...[
-                            Text(
-                              'Tanyo yang lain, sanak',
-                              style: Huruf.isi(
-                                context,
-                                12,
-                                warna: w.teksLembut,
+                          if (_chat.mengetik)
+                            const _DenganAvatar(
+                              bot: true,
+                              child: _SedangMengetik(),
+                            )
+                          else if (menu.isNotEmpty)
+                            _DenganAvatar(
+                              bot: true,
+                              child: _MenuBantuan(
+                                pertanyaan: menu,
+                                sapaan: pesan.isEmpty,
+                                onPilih: _kirim,
                               ),
                             ),
-                            const SizedBox(height: 8),
-                            Wrap(
-                              spacing: 8,
-                              runSpacing: 8,
-                              children: [
-                                for (final q in _chat.pertanyaanTersisa)
-                                  Tekan(
-                                    onTap: () => _kirim(q),
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 14,
-                                        vertical: 9,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: w.lembut,
-                                        borderRadius: BorderRadius.circular(20),
-                                        border: Border.all(color: w.garis),
-                                      ),
-                                      child: Text(
-                                        q,
-                                        style: Huruf.isi(
-                                          context,
-                                          12.5,
-                                          warna: w.aksen,
-                                          tebal: FontWeight.w600,
-                                        ),
-                                      ),
-                                    ),
-                                  ),
-                              ],
-                            ),
-                          ],
                         ],
-                      );
-                    },
-                  ),
-                ),
-
-                // ----- Kolom tulis -----
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(16, 6, 16, 10),
-                  child: Container(
-                    padding: const EdgeInsets.only(left: 16, right: 6),
-                    decoration: BoxDecoration(
-                      color: w.kartu,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: w.garis),
+                      ),
                     ),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: TextField(
-                            controller: _teks,
-                            minLines: 1,
-                            maxLines: 4,
-                            textInputAction: TextInputAction.send,
-                            onSubmitted: (_) => _kirim(),
-                            style: Huruf.isi(context, 14),
-                            decoration: InputDecoration(
-                              hintText: 'Tulis pesan untuk $sapaan...',
-                              filled: false,
-                              border: InputBorder.none,
-                              enabledBorder: InputBorder.none,
-                              focusedBorder: InputBorder.none,
-                              contentPadding: const EdgeInsets.symmetric(
-                                vertical: 14,
+
+                    // ----- Tombol cepat -----
+                    if (terakhir != null)
+                      SizedBox(
+                        height: 46,
+                        child: ListView(
+                          scrollDirection: Axis.horizontal,
+                          padding: const EdgeInsets.fromLTRB(14, 4, 14, 6),
+                          children: [
+                            _TombolCepat(
+                              ikon: Icons.local_shipping_outlined,
+                              teks: 'Lacak paket',
+                              onTap: () => _bukaPesanan(terakhir),
+                            ),
+                            if (terakhir.status != StatusPesanan.dikirim &&
+                                terakhir.status != StatusPesanan.selesai &&
+                                terakhir.status != StatusPesanan.dibatalkan)
+                              _TombolCepat(
+                                ikon: Icons.location_on_outlined,
+                                teks: 'Ubah alamat',
+                                onTap: () => _kirim(tanyaAlamat),
+                              ),
+                            if (terakhir.bisaDibatalkan)
+                              _TombolCepat(
+                                ikon: Icons.cancel_outlined,
+                                teks: terakhir.perluRefund
+                                    ? 'Batalkan & minta dana kembali'
+                                    : 'Batalkan pesanan',
+                                onTap: () => _bukaPesanan(terakhir),
+                              ),
+                            _TombolCepat(
+                              ikon: Icons.receipt_long_outlined,
+                              teks: 'Pesanan saya',
+                              onTap: () => Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                  builder: (_) => const PesananSayaPage(),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+
+                    // ----- Kolom tulis -----
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(14, 2, 14, 10),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 16,
+                              ),
+                              decoration: BoxDecoration(
+                                color: w.lembut,
+                                borderRadius: BorderRadius.circular(24),
+                              ),
+                              child: TextField(
+                                controller: _teks,
+                                minLines: 1,
+                                maxLines: 4,
+                                textInputAction: TextInputAction.send,
+                                onSubmitted: (_) => _kirim(),
+                                style: Huruf.isi(context, 14),
+                                decoration: const InputDecoration(
+                                  hintText: 'Kirim pesan...',
+                                  filled: false,
+                                  border: InputBorder.none,
+                                  enabledBorder: InputBorder.none,
+                                  focusedBorder: InputBorder.none,
+                                  contentPadding: EdgeInsets.symmetric(
+                                    vertical: 13,
+                                  ),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        Tekan(
-                          tooltip: 'Kirim',
-                          onTap: _kirim,
-                          skalaTekan: 0.85,
-                          child: Container(
-                            width: 42,
-                            height: 42,
-                            decoration: BoxDecoration(
-                              color: w.aksen,
-                              borderRadius: BorderRadius.circular(14),
-                            ),
-                            child: const Icon(
-                              Icons.arrow_upward_rounded,
-                              color: Colors.white,
+                          const SizedBox(width: 8),
+                          AnimatedScale(
+                            scale: _teks.text.trim().isEmpty ? 0.85 : 1,
+                            duration: const Duration(milliseconds: 160),
+                            child: Tekan(
+                              tooltip: 'Kirim',
+                              onTap: _kirim,
+                              skalaTekan: 0.85,
+                              child: Container(
+                                width: 46,
+                                height: 46,
+                                decoration: BoxDecoration(
+                                  color: _teks.text.trim().isEmpty
+                                      ? w.garis
+                                      : w.aksen,
+                                  shape: BoxShape.circle,
+                                ),
+                                child: const Icon(
+                                  Icons.send_rounded,
+                                  color: Colors.white,
+                                  size: 20,
+                                ),
+                              ),
                             ),
                           ),
-                        ),
-                      ],
+                        ],
+                      ),
                     ),
-                  ),
-                ),
-                Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: Text(
-                    'Penjual biasanya membalas dalam 1×24 jam',
-                    style: Huruf.isi(context, 11, warna: w.teksLembut),
-                  ),
-                ),
-              ],
+                  ],
+                );
+              },
             ),
           ),
         ),
@@ -628,38 +901,47 @@ class _KartuProduk extends StatelessWidget {
   Widget build(BuildContext context) {
     final w = context.wm;
     final v = produk.varian.isNotEmpty ? produk.varian.first : null;
-    return Kartu(
-      padding: const EdgeInsets.all(12),
-      child: Row(
-        children: [
-          FotoProduk(produk: produk, ukuran: 60),
-          const SizedBox(width: 14),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  'TENTANG PRODUK INI',
-                  style: Huruf.label(context, ukuran: 9),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  produk.nama,
-                  style: Huruf.isi(context, 14, tebal: FontWeight.w700),
-                ),
-                Text(
-                  '${v?.label ?? produk.satuan}  ·  ${formatRupiah(v?.harga ?? produk.harga)}',
-                  style: Huruf.isi(
-                    context,
-                    12.5,
-                    warna: w.aksen,
-                    tebal: FontWeight.w600,
+    return Center(
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 420),
+        padding: const EdgeInsets.all(10),
+        decoration: BoxDecoration(
+          color: w.kartu,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: w.garis),
+        ),
+        child: Row(
+          children: [
+            FotoProduk(produk: produk, ukuran: 52, sudut: 12),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    'Kamu bertanya tentang',
+                    style: Huruf.isi(context, 11, warna: w.teksLembut),
                   ),
-                ),
-              ],
+                  Text(
+                    produk.nama,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Huruf.isi(context, 13.5, tebal: FontWeight.w700),
+                  ),
+                  Text(
+                    '${v?.label ?? produk.satuan} · ${formatRupiah(v?.harga ?? produk.harga)}',
+                    style: Huruf.isi(
+                      context,
+                      12,
+                      warna: w.aksen,
+                      tebal: FontWeight.w700,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -681,93 +963,323 @@ class _Pemisah extends StatelessWidget {
   );
 }
 
-class _Gelembung extends StatelessWidget {
-  final PesanChat pesan;
-  final Umkm umkm;
-  const _Gelembung({required this.pesan, required this.umkm});
+/// Avatar kecil di kiri: robot (chatbot) atau logo toko.
+class _Avatar extends StatelessWidget {
+  final bool bot;
+  final Umkm? umkm;
+
+  const _Avatar({required this.bot, this.umkm});
 
   @override
   Widget build(BuildContext context) {
-    if (pesan.infoPesanan) {
-      return KartuInfoChat(
-        pesan: pesan,
-        labelTombol: 'Lacak pesanan',
-        onBuka: (id) => bukaPesananDariChat(context, id),
-      );
-    }
     final w = context.wm;
-    final saya = pesan.dariSaya;
-    final lebarMaks = MediaQuery.sizeOf(context).width.clamp(0.0, 760.0) * 0.78;
+    if (!bot && umkm != null) {
+      return LogoToko(umkm: umkm!, ukuran: 32, bingkai: false);
+    }
+    return Container(
+      width: 32,
+      height: 32,
+      decoration: BoxDecoration(color: w.lembut, shape: BoxShape.circle),
+      child: Icon(Icons.smart_toy_outlined, size: 18, color: w.aksen),
+    );
+  }
+}
 
-    return TweenAnimationBuilder<double>(
+/// Isi di kiri dengan avatar (atau ruang kosong selebar avatar).
+class _DenganAvatar extends StatelessWidget {
+  final bool bot;
+  final Umkm? umkm;
+  final bool tampil;
+  final Widget child;
+
+  const _DenganAvatar({
+    required this.bot,
+    required this.child,
+    this.umkm,
+    this.tampil = true,
+  });
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 8),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SizedBox(
+          width: 32,
+          child: tampil ? _Avatar(bot: bot, umkm: umkm) : null,
+        ),
+        const SizedBox(width: 8),
+        Flexible(child: child),
+        const SizedBox(width: 40),
+      ],
+    ),
+  );
+}
+
+class _BarisPesan extends StatelessWidget {
+  final PesanChat pesan;
+  final Umkm umkm;
+  final bool avatar;
+
+  const _BarisPesan({
+    required this.pesan,
+    required this.umkm,
+    required this.avatar,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    final animasi = (Widget c, Alignment a) => TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutBack,
       builder: (_, t, c) => Transform.scale(
-        scale: 0.85 + 0.15 * t,
-        alignment: saya ? Alignment.bottomRight : Alignment.bottomLeft,
+        scale: 0.88 + 0.12 * t,
+        alignment: a,
         child: Opacity(opacity: t.clamp(0.0, 1.0), child: c),
       ),
-      child: Align(
-        alignment: saya ? Alignment.centerRight : Alignment.centerLeft,
-        child: Container(
-          constraints: BoxConstraints(maxWidth: lebarMaks),
-          margin: const EdgeInsets.only(bottom: 10),
-          padding: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          decoration: BoxDecoration(
-            color: saya ? WM.marun : w.kartu,
-            border: saya ? null : Border.all(color: w.garis),
-            borderRadius: BorderRadius.only(
-              topLeft: const Radius.circular(20),
-              topRight: const Radius.circular(20),
-              bottomLeft: Radius.circular(saya ? 20 : 6),
-              bottomRight: Radius.circular(saya ? 6 : 20),
-            ),
+      child: c,
+    );
+
+    // Kartu pesanan: kiri dengan avatar toko (atau kanan kalau dari pembeli).
+    if (pesan.infoPesanan) {
+      final kartu = KartuInfoChat(
+        pesan: pesan,
+        labelTombol: pesan.jenis == 'dibuat'
+            ? 'Lihat perincian'
+            : 'Lacak pesanan',
+        onBuka: (id) => bukaPesananDariChat(context, id),
+      );
+      return animasi(
+        _DenganAvatar(
+          bot: false,
+          umkm: umkm,
+          tampil: avatar,
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 380),
+            child: kartu,
           ),
-          child: Column(
-            crossAxisAlignment: saya
-                ? CrossAxisAlignment.end
-                : CrossAxisAlignment.start,
-            children: [
-              if (pesan.otomatis) ...[
-                Text(
-                  'BALASAN OTOMATIS',
-                  style: Huruf.label(context, ukuran: 9),
-                ),
-                const SizedBox(height: 6),
-              ],
-              Text(
-                pesan.teks,
-                style: Huruf.isi(
-                  context,
-                  14,
-                  warna: saya ? Colors.white : w.teks,
-                  tinggi: 1.45,
-                ),
+        ),
+        Alignment.topLeft,
+      );
+    }
+
+    // Pesan pembeli (kanan).
+    if (pesan.dariSaya) {
+      return animasi(
+        Padding(
+          padding: const EdgeInsets.only(bottom: 8, left: 60),
+          child: Align(
+            alignment: Alignment.centerRight,
+            child: Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+              decoration: BoxDecoration(
+                color: WM.marun,
+                borderRadius: BorderRadius.circular(18)
+                    .copyWith(bottomRight: const Radius.circular(6)),
               ),
-              const SizedBox(height: 6),
-              Row(
-                mainAxisSize: MainAxisSize.min,
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
                 children: [
                   Text(
-                    saya
-                        ? formatJam(pesan.waktu)
-                        : '${umkm.nama} · ${formatJam(pesan.waktu)}',
+                    pesan.teks,
                     style: Huruf.isi(
                       context,
-                      10.5,
-                      warna: saya ? Colors.white70 : w.teksLembut,
+                      14,
+                      warna: Colors.white,
+                      tinggi: 1.45,
                     ),
                   ),
-                  if (saya) ...[
-                    const SizedBox(width: 4),
-                    const Icon(
-                      Icons.done_all_rounded,
-                      size: 14,
-                      color: Colors.white70,
-                    ),
-                  ],
+                  const SizedBox(height: 3),
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        formatJam(pesan.waktu),
+                        style: Huruf.isi(context, 10.5, warna: Colors.white70),
+                      ),
+                      const SizedBox(width: 4),
+                      const Icon(
+                        Icons.done_all_rounded,
+                        size: 14,
+                        color: Colors.white70,
+                      ),
+                    ],
+                  ),
                 ],
+              ),
+            ),
+          ),
+        ),
+        Alignment.bottomRight,
+      );
+    }
+
+    // Pesan toko / chatbot (kiri).
+    return animasi(
+      _DenganAvatar(
+        bot: pesan.bot,
+        umkm: umkm,
+        tampil: avatar,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.fromLTRB(14, 10, 14, 8),
+              decoration: BoxDecoration(
+                color: w.kartu,
+                border: Border.all(color: w.garis),
+                borderRadius: BorderRadius.circular(18)
+                    .copyWith(topLeft: const Radius.circular(6)),
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(pesan.teks, style: Huruf.isi(context, 14, tinggi: 1.45)),
+                  const SizedBox(height: 3),
+                  Text(
+                    formatJam(pesan.waktu),
+                    style: Huruf.isi(context, 10.5, warna: w.teksLembut),
+                  ),
+                ],
+              ),
+            ),
+            if (pesan.otomatis) ...[
+              const SizedBox(height: 3),
+              Text(
+                pesan.bot ? 'Dikirim oleh chatbot' : 'Balasan otomatis',
+                style: Huruf.isi(context, 10.5, warna: w.teksLembut),
+              ),
+            ],
+          ],
+        ),
+      ),
+      Alignment.topLeft,
+    );
+  }
+}
+
+/// "Ada yang bisa kami bantu hari ini?" + daftar pertanyaan.
+class _MenuBantuan extends StatelessWidget {
+  final List<String> pertanyaan;
+  final bool sapaan;
+  final ValueChanged<String> onPilih;
+
+  const _MenuBantuan({
+    required this.pertanyaan,
+    required this.sapaan,
+    required this.onPilih,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (sapaan) ...[
+          Container(
+            padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
+            decoration: BoxDecoration(
+              color: w.kartu,
+              border: Border.all(color: w.garis),
+              borderRadius: BorderRadius.circular(18)
+                  .copyWith(topLeft: const Radius.circular(6)),
+            ),
+            child: Text(
+              'Salamaik datang, sanak! 👋 Ada yang bisa kami bantu?',
+              style: Huruf.isi(context, 14, tinggi: 1.45),
+            ),
+          ),
+          const SizedBox(height: 8),
+        ],
+        Container(
+          constraints: const BoxConstraints(maxWidth: 380),
+          decoration: BoxDecoration(
+            color: w.kartu,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: w.garis),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Padding(
+                padding: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+                child: Text(
+                  'Ada yang bisa kami bantu hari ini?',
+                  style: Huruf.isi(context, 14.5, tebal: FontWeight.w800),
+                ),
+              ),
+              Divider(height: 1, color: w.garis),
+              for (final (i, q) in pertanyaan.indexed) ...[
+                if (i > 0) Divider(height: 1, indent: 16, color: w.garis),
+                InkWell(
+                  onTap: () => onPilih(q),
+                  child: Padding(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 10, 12),
+                    child: Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            q,
+                            style: Huruf.isi(context, 13.5, tinggi: 1.35),
+                          ),
+                        ),
+                        Icon(Icons.chevron_right_rounded, color: w.teksLembut),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+        const SizedBox(height: 4),
+        Text(
+          'Dikirim oleh chatbot • atau ketik pertanyaanmu sendiri',
+          style: Huruf.isi(context, 10.5, warna: w.teksLembut),
+        ),
+      ],
+    );
+  }
+}
+
+class _TombolCepat extends StatelessWidget {
+  final IconData ikon;
+  final String teks;
+  final VoidCallback onTap;
+
+  const _TombolCepat({
+    required this.ikon,
+    required this.teks,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Padding(
+      padding: const EdgeInsets.only(right: 8),
+      child: Tekan(
+        onTap: onTap,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 14),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: w.kartu,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: w.garis),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(ikon, size: 17, color: w.aksen),
+              const SizedBox(width: 6),
+              Text(
+                teks,
+                style: Huruf.isi(context, 12.5, tebal: FontWeight.w600),
               ),
             ],
           ),

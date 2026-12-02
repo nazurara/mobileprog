@@ -352,18 +352,24 @@ class _Gelembung extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     if (pesan.infoPesanan) {
-      return KartuInfoChat(
-        pesan: pesan,
-        labelTombol: 'Lihat pesanan',
-        onBuka: (id) async {
-          final p = await PesananService.ambil(id);
-          if (!context.mounted) return;
-          if (p == null) {
-            kabar(context, 'Pesanan tidak ditemukan.');
-            return;
-          }
-          await bukaDetailPesananPanel(context, p);
-        },
+      return Padding(
+        padding: const EdgeInsets.only(bottom: 10),
+        child: Align(
+          alignment: Alignment.centerRight,
+          child: KartuInfoChat(
+            pesan: pesan,
+            labelTombol: 'Lihat pesanan',
+            onBuka: (id) async {
+              final p = await PesananService.ambil(id);
+              if (!context.mounted) return;
+              if (p == null) {
+                kabar(context, 'Pesanan tidak ditemukan.');
+                return;
+              }
+              await bukaDetailPesananPanel(context, p);
+            },
+          ),
+        ),
       );
     }
     final w = context.wm;
@@ -393,7 +399,7 @@ class _Gelembung extends StatelessWidget {
           children: [
             if (pesan.otomatis) ...[
               Text(
-                'BALASAN OTOMATIS',
+                pesan.bot ? 'DIJAWAB CHATBOT' : 'BALASAN OTOMATIS',
                 style: Huruf.label(
                   context,
                   ukuran: 9,

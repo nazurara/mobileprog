@@ -34,12 +34,16 @@ class KartuInfoChat extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final (ikon, warna) = switch (pesan.jenis) {
-      'dibuat' => (Icons.receipt_long_rounded, w.aksen),
-      'dikemas' => (Icons.inventory_2_outlined, w.emas),
-      'dikirim' => (Icons.local_shipping_rounded, const Color(0xFF2F7DB8)),
-      'selesai' => (Icons.check_circle_rounded, w.hijau),
-      _ => (Icons.cancel_rounded, Colors.red.shade400),
+    final (ikon, warna, status) = switch (pesan.jenis) {
+      'dibuat' => (Icons.receipt_long_rounded, w.aksen, 'Dibayar'),
+      'dikemas' => (Icons.inventory_2_outlined, w.emas, 'Dikemas'),
+      'dikirim' => (
+        Icons.local_shipping_rounded,
+        const Color(0xFF2F7DB8),
+        'Dikirim',
+      ),
+      'selesai' => (Icons.check_circle_rounded, w.hijau, 'Diterima'),
+      _ => (Icons.cancel_rounded, Colors.red.shade400, 'Dibatalkan'),
     };
     final adaBarang = pesan.barang.isNotEmpty;
     // Baris teks: kartu baru = catatan saja; kartu lama = semua teks.
@@ -54,200 +58,221 @@ class KartuInfoChat extends StatelessWidget {
     String jam(DateTime d) =>
         '${d.hour.toString().padLeft(2, '0')}.${d.minute.toString().padLeft(2, '0')}';
     final jumlahBarang = pesan.barang.fold<int>(0, (s, b) => s + b.jumlah);
+    final idPendek = pesan.pesananId.length > 10
+        ? pesan.pesananId.substring(0, 10).toUpperCase()
+        : pesan.pesananId.toUpperCase();
 
-    return Center(
-      child: TweenAnimationBuilder<double>(
-        tween: Tween(begin: 0, end: 1),
-        duration: const Duration(milliseconds: 350),
-        curve: Curves.easeOutCubic,
-        builder: (_, t, c) => Opacity(
-          opacity: t,
-          child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: c),
-        ),
-        child: Container(
-          constraints: const BoxConstraints(maxWidth: 420),
-          margin: const EdgeInsets.symmetric(vertical: 8),
-          decoration: BoxDecoration(
-            color: w.kartu,
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: warna.withValues(alpha: 0.35)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.06),
-                blurRadius: 14,
-                offset: const Offset(0, 5),
-              ),
-            ],
+    Widget baris(String label, String isi) => Padding(
+      padding: const EdgeInsets.only(top: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          SizedBox(
+            width: 82,
+            child: Text(
+              label,
+              style: Huruf.isi(context, 12, warna: w.teksLembut),
+            ),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // ----- Kepala: status -----
-              Container(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 10),
-                decoration: BoxDecoration(
-                  color: warna.withValues(alpha: 0.09),
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(18),
+          Expanded(
+            child: Text(
+              isi,
+              maxLines: 3,
+              overflow: TextOverflow.ellipsis,
+              style: Huruf.isi(context, 12, tinggi: 1.35),
+            ),
+          ),
+        ],
+      ),
+    );
+
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: const Duration(milliseconds: 350),
+      curve: Curves.easeOutCubic,
+      builder: (_, t, c) => Opacity(
+        opacity: t,
+        child: Transform.translate(offset: Offset(0, 10 * (1 - t)), child: c),
+      ),
+      child: Container(
+        constraints: const BoxConstraints(maxWidth: 380),
+        padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
+        decoration: BoxDecoration(
+          color: w.kartu,
+          borderRadius: BorderRadius.circular(18)
+              .copyWith(topLeft: const Radius.circular(6)),
+          border: Border.all(color: w.garis),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            // ----- Judul + chip status -----
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    pesan.judul.isEmpty ? 'Info pesanan' : pesan.judul,
+                    style: Huruf.isi(context, 14.5, tebal: FontWeight.w800),
                   ),
                 ),
-                child: Row(
-                  children: [
-                    Icon(ikon, size: 19, color: warna),
-                    const SizedBox(width: 8),
-                    Expanded(
-                      child: Text(
-                        pesan.judul.isEmpty ? 'Info pesanan' : pesan.judul,
+                const SizedBox(width: 8),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 3,
+                  ),
+                  decoration: BoxDecoration(
+                    color: warna.withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(ikon, size: 13, color: warna),
+                      const SizedBox(width: 4),
+                      Text(
+                        status,
                         style: Huruf.isi(
                           context,
-                          13.5,
+                          11,
                           warna: warna,
-                          tebal: FontWeight.w800,
+                          tebal: FontWeight.w700,
                         ),
                       ),
-                    ),
-                    Text(
-                      jam(pesan.waktu),
-                      style: Huruf.isi(context, 10.5, warna: w.teksLembut),
-                    ),
-                  ],
+                    ],
+                  ),
                 ),
-              ),
+              ],
+            ),
 
-              // ----- Barang (foto + nama + varian) -----
-              if (adaBarang)
-                Padding(
-                  padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
-                  child: Column(
-                    children: [
-                      for (final b in pesan.barang.take(3))
-                        Padding(
-                          padding: const EdgeInsets.only(bottom: 10),
-                          child: _BarisBarang(barang: b),
-                        ),
-                      if (pesan.barang.length > 3)
-                        Align(
+            // ----- Kotak barang -----
+            if (adaBarang) ...[
+              const SizedBox(height: 10),
+              Container(
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: w.lembut,
+                  borderRadius: BorderRadius.circular(12),
+                ),
+                child: Column(
+                  children: [
+                    for (final (i, b) in pesan.barang.take(3).indexed) ...[
+                      if (i > 0) const SizedBox(height: 8),
+                      _BarisBarang(barang: b),
+                    ],
+                    if (pesan.barang.length > 3)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 6),
+                        child: Align(
                           alignment: Alignment.centerLeft,
-                          child: Padding(
-                            padding: const EdgeInsets.only(bottom: 8),
-                            child: Text(
-                              '+${pesan.barang.length - 3} barang lainnya',
+                          child: Text(
+                            '+${pesan.barang.length - 3} barang lainnya',
+                            style: Huruf.isi(
+                              context,
+                              11.5,
+                              warna: w.teksLembut,
+                            ),
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 8),
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Text.rich(
+                        TextSpan(
+                          children: [
+                            TextSpan(
+                              text: '$jumlahBarang item · ',
                               style: Huruf.isi(
                                 context,
                                 12,
                                 warna: w.teksLembut,
                               ),
                             ),
-                          ),
-                        ),
-                      Row(
-                        children: [
-                          Text(
-                            '$jumlahBarang barang',
-                            style: Huruf.isi(
-                              context,
-                              12.5,
-                              warna: w.teksLembut,
-                            ),
-                          ),
-                          const Spacer(),
-                          Text(
-                            'Total ',
-                            style: Huruf.isi(
-                              context,
-                              12.5,
-                              warna: w.teksLembut,
-                            ),
-                          ),
-                          Text(
-                            formatRupiah(pesan.total),
-                            style: Huruf.isi(
-                              context,
-                              14.5,
-                              warna: w.aksen,
-                              tebal: FontWeight.w800,
-                            ),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ),
-
-              // ----- Catatan (alasan, resi, refund, ...) -----
-              Padding(
-                padding: const EdgeInsets.fromLTRB(14, 10, 14, 12),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (adaBarang && catatan.isNotEmpty)
-                      Divider(height: 12, color: w.garis),
-                    for (final b in catatan)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 3),
-                        child: Text(
-                          b,
-                          style: Huruf.isi(
-                            context,
-                            12.5,
-                            tinggi: 1.4,
-                            warna: b.startsWith('Dana')
-                                ? w.hijau
-                                : (b.startsWith('•') ? w.teks : w.teksLembut),
-                            tebal:
-                                b.startsWith('Dana') || b.startsWith('No. resi')
-                                ? FontWeight.w700
-                                : FontWeight.w400,
-                          ),
-                        ),
-                      ),
-                    if (onBuka != null && pesan.pesananId.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Tekan(
-                        onTap: () => onBuka!(pesan.pesananId),
-                        skalaTekan: 0.97,
-                        child: Container(
-                          height: 40,
-                          alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: w.lembut,
-                            borderRadius: BorderRadius.circular(12),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Icon(
-                                pesan.jenis == 'dikirim'
-                                    ? Icons.location_on_outlined
-                                    : Icons.receipt_long_outlined,
-                                size: 17,
-                                color: w.aksen,
+                            TextSpan(
+                              text: formatRupiah(pesan.total),
+                              style: Huruf.isi(
+                                context,
+                                13.5,
+                                warna: w.aksen,
+                                tebal: FontWeight.w800,
                               ),
-                              const SizedBox(width: 6),
-                              Text(
-                                labelTombol,
-                                style: Huruf.isi(
-                                  context,
-                                  13,
-                                  warna: w.aksen,
-                                  tebal: FontWeight.w700,
-                                ),
-                              ),
-                            ],
-                          ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                    const SizedBox(height: 8),
-                    Text(
-                      'PESAN OTOMATIS',
-                      style: Huruf.label(context, ukuran: 9),
                     ),
                   ],
                 ),
               ),
             ],
-          ),
+
+            // ----- Detail -----
+            if (pesan.pesananId.isNotEmpty) baris('ID Pesanan', idPendek),
+            if (pesan.telp.isNotEmpty) baris('Telepon', pesan.telp),
+            if (pesan.alamat.isNotEmpty) baris('Alamat', pesan.alamat),
+
+            // ----- Catatan (alasan, resi, refund, ...) -----
+            if (catatan.isNotEmpty) ...[
+              const SizedBox(height: 8),
+              for (final b in catatan)
+                Padding(
+                  padding: const EdgeInsets.only(bottom: 3),
+                  child: Text(
+                    b,
+                    style: Huruf.isi(
+                      context,
+                      12.5,
+                      tinggi: 1.4,
+                      warna: b.startsWith('Dana')
+                          ? w.hijau
+                          : (b.startsWith('•') ? w.teks : w.teksLembut),
+                      tebal: b.startsWith('Dana') || b.startsWith('No. resi')
+                          ? FontWeight.w700
+                          : FontWeight.w400,
+                    ),
+                  ),
+                ),
+            ],
+
+            // ----- Tombol -----
+            if (onBuka != null && pesan.pesananId.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              Tekan(
+                onTap: () => onBuka!(pesan.pesananId),
+                skalaTekan: 0.97,
+                child: Container(
+                  height: 40,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: w.aksen,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                  child: Text(
+                    labelTombol,
+                    style: Huruf.isi(
+                      context,
+                      13,
+                      warna: Colors.white,
+                      tebal: FontWeight.w700,
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 6),
+            Text(
+              'Pesan otomatis · ${jam(pesan.waktu)}',
+              style: Huruf.isi(context, 10.5, warna: w.teksLembut),
+            ),
+          ],
         ),
       ),
     );
@@ -273,8 +298,8 @@ class _BarisBarang extends StatelessWidget {
         ClipRRect(
           borderRadius: BorderRadius.circular(12),
           child: SizedBox(
-            width: 52,
-            height: 52,
+            width: 46,
+            height: 46,
             child: Gambar(
               foto,
               cadangan: FotoCadangan(

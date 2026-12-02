@@ -6,8 +6,8 @@ import 'package:flutter/foundation.dart';
 import '../models/product.dart';
 import '../models/umkm.dart';
 import '../services/auth_service.dart';
-import 'dummy_data.dart' show produkById;
-import 'umkm_data.dart' show produkUmkm;
+import 'asisten_toko.dart';
+import 'pesanan_data.dart';
 
 // =====================================================================
 //  CHAT PEMBELI <-> PENJUAL (UMKM)
@@ -44,6 +44,13 @@ class PesanChat {
   final List<BarangKartu> barang;
   final int total;
 
+  /// Kartu "pesanan baru": data pengiriman untuk dicek pembeli.
+  final String telp;
+  final String alamat;
+
+  /// true = balasan dari asisten (chatbot), bukan penjual langsung.
+  final bool bot;
+
   const PesanChat({
     required this.dari,
     required this.teks,
@@ -55,6 +62,9 @@ class PesanChat {
     this.pesananId = '',
     this.barang = const [],
     this.total = 0,
+    this.telp = '',
+    this.alamat = '',
+    this.bot = false,
   });
 
   bool get infoPesanan => jenis != 'teks';
@@ -77,6 +87,9 @@ class PesanChat {
         if (b is Map) BarangKartu.fromMap(b),
     ],
     total: (m['total'] as num?)?.toInt() ?? 0,
+    telp: '${m['telp'] ?? ''}',
+    alamat: '${m['alamat'] ?? ''}',
+    bot: m['bot'] == true,
   );
 
   Map<String, dynamic> toMap() => {
@@ -90,6 +103,9 @@ class PesanChat {
     if (pesananId.isNotEmpty) 'pesananId': pesananId,
     if (barang.isNotEmpty) 'barang': barang.map((b) => b.toMap()).toList(),
     if (total > 0) 'total': total,
+    if (telp.isNotEmpty) 'telp': telp,
+    if (alamat.isNotEmpty) 'alamat': alamat,
+    if (bot) 'bot': true,
   };
 }
 
@@ -295,23 +311,33 @@ class Percakapan extends ChangeNotifier {
     await dok.collection('pesan').add(p.toMap());
   }
 
-  /// Kirim pesan pembeli, lalu balas otomatis kalau:
-  ///  - pesannya cocok dengan salah satu tanya-jawab UMKM, atau
-  ///  - ini pesan pertama (sapaan selamat datang).
+  /// Pesanan pembeli ini di toko ini (terbaru di atas).
+  List<Pesanan> get pesananDiToko {
+    final d =
+        PesananModel.instance.daftar.where((p) => p.umkmId == umkm.id).toList()
+          ..sort((a, b) => b.waktu.compareTo(a.waktu));
+    return d;
+  }
+
+  /// Penjual sedang aktif membalas sendiri (balasan manual < 10 menit lalu)?
+  /// Kalau iya, asisten diam supaya tidak menyela.
+  bool get _penjualSedangAktif {
+    for (final p in pesan.reversed) {
+      if (!p.dariSaya && !p.otomatis) {
+        return DateTime.now().difference(p.waktu).inMinutes < 10;
+      }
+    }
+    return false;
+  }
+
+  /// Kirim pesan pembeli, lalu asisten toko membalas otomatis
+  /// (jawaban pasti untuk menu bantuan, AI untuk pertanyaan bebas).
   Future<void> kirim(String teks) async {
     final t = teks.trim();
     if (t.isEmpty) return;
-
-    final tj = umkm.cariJawaban(t);
+    final riwayat = pesan;
     final perluSapa = !_pernahDibalasOtomatis;
-    String? balasan;
-    if (tj != null) {
-      final isi = _isiJawaban(tj.jawab);
-      balasan = perluSapa ? 'Salamaik datang, sanak! 👋\n\n$isi' : isi;
-    } else if (perluSapa) {
-      balasan = _teksSapaan();
-    }
-    if (balasan != null) _sudahDisapa = true;
+    _sudahDisapa = true;
 
     await _tulis(
       PesanChat(
@@ -322,13 +348,32 @@ class Percakapan extends ChangeNotifier {
       ),
       dariPembeli: true,
     );
-    if (balasan == null) return;
+    if (_penjualSedangAktif) return;
 
-    // "Sedang mengetik..." sebentar, sebanding panjang jawaban.
     _mengetik++;
     notifyListeners();
-    final jeda = 700 + (balasan.length * 6).clamp(0, 1300);
-    await Future.delayed(Duration(milliseconds: jeda));
+    final mulai = DateTime.now();
+    String balasan;
+    var dariAI = false;
+    try {
+      final (isi, ai) = await AsistenToko.jawab(
+        umkm: umkm,
+        pertanyaan: t,
+        riwayat: riwayat,
+        pesanan: pesananDiToko,
+        produk: produk,
+      );
+      balasan = isi;
+      dariAI = ai;
+    } catch (e) {
+      debugPrint('asisten: $e');
+      balasan = umkm.pesanOtomatis;
+    }
+    if (perluSapa && !dariAI)
+      balasan = 'Salamaik datang, sanak! 👋\n\n$balasan';
+    // Jeda "sedang mengetik" minimal supaya terasa wajar.
+    final sisa = 700 - DateTime.now().difference(mulai).inMilliseconds;
+    if (sisa > 0) await Future.delayed(Duration(milliseconds: sisa));
     _mengetik--;
     try {
       await _tulis(
@@ -337,6 +382,7 @@ class Percakapan extends ChangeNotifier {
           teks: balasan,
           waktu: DateTime.now(),
           otomatis: true,
+          bot: true,
         ),
         dariPembeli: false,
       );
@@ -344,29 +390,6 @@ class Percakapan extends ChangeNotifier {
       debugPrint('balasan otomatis: $e');
     }
     notifyListeners();
-  }
-
-  /// Info stok terbaru: produk yang ditanyakan, atau semua produk UMKM.
-  String _teksStok() {
-    final p = produk == null ? null : produkById(produk!.id);
-    if (p != null && p.umkmId == umkm.id) {
-      final varian = p.varian.isNotEmpty ? ' ${p.varian.first.label}' : '';
-      return p.habis
-          ? '${p.nama} sedang habis, tapi segera kami buat lagi.'
-          : '${p.nama}$varian masih tersedia, stok ${p.stok} ${p.satuanStok}.';
-    }
-    final daftar = produkUmkm(umkm.id);
-    if (daftar.isEmpty) return 'Stok sedang kami perbarui, sanak.';
-    return 'Stok saat ini:\n${daftar.map((x) => x.habis ? '• ${x.nama}: habis' : '• ${x.nama}: ${x.stok} ${x.satuanStok}').join('\n')}';
-  }
-
-  String _isiJawaban(String jawab) => jawab.replaceAll('{stok}', _teksStok());
-
-  String _teksSapaan() {
-    if (produk == null) return umkm.pesanOtomatis;
-    return 'Salamaik datang, sanak! 👋\n\n${_teksStok()}\n\n'
-        'Tinggalkan pertanyaan di sini, ya. ${umkm.nama} akan membalas '
-        'saat kembali.';
   }
 
   @override
@@ -399,6 +422,8 @@ class ChatInfoService {
     String pesananId = '',
     List<BarangKartu> barang = const [],
     int total = 0,
+    String telp = '',
+    String alamat = '',
   }) async {
     final dok = FirebaseFirestore.instance
         .collection('chat')
@@ -413,6 +438,8 @@ class ChatInfoService {
       pesananId: pesananId,
       barang: barang,
       total: total,
+      telp: telp,
+      alamat: alamat,
     );
     await dok.set({
       'uid': uidPembeli,
