@@ -17,8 +17,11 @@ import 'penjual/pesanan_masuk_page.dart' show bukaDetailPesananPanel;
 // =====================================================================
 //  LAPORAN KEUANGAN (panel penjual & admin)
 //  Dihitung dari pesanan di Firestore (PanelPesanan).
-//   - Pemasukan diakui saat uang diterima: non-COD sejak "dibayar",
-//     COD saat pesanan "selesai" (dibayar ke kurir).
+//   - Pemasukan diakui setelah penjual MENGONFIRMASI pesanan:
+//     non-COD sejak "dikemas" (sudah dibayar & diterima penjual),
+//     COD saat pesanan "selesai" (uang dibayar ke kurir).
+//     Pesanan yang sudah dibayar tapi belum dikonfirmasi dicatat
+//     terpisah, karena penjual masih bisa menolaknya (dana dikembalikan).
 //   - Bisa diunduh sebagai PDF (web: terunduh; HP: bagikan/simpan).
 // =====================================================================
 
@@ -50,11 +53,10 @@ String labelPeriode(Periode p) => switch (p) {
   };
 }
 
-/// Uang pesanan ini sudah diterima?
+/// Pesanan ini sudah dihitung sebagai pemasukan?
 bool sudahDibayar(Pesanan p) {
   if (p.cod) return p.status == StatusPesanan.selesai;
-  return p.status == StatusPesanan.dibayar ||
-      p.status == StatusPesanan.dikemas ||
+  return p.status == StatusPesanan.dikemas ||
       p.status == StatusPesanan.dikirim ||
       p.status == StatusPesanan.selesai;
 }
@@ -64,9 +66,16 @@ class RingkasanKeuangan {
   final List<Pesanan> lunas; // pemasukan
   final List<Pesanan> codBelum; // COD masih di jalan
   final List<Pesanan> belumBayar; // menunggu pembayaran
+  final List<Pesanan> belumKonfirmasi; // sudah dibayar, belum dikonfirmasi
   final List<Pesanan> batal;
 
-  RingkasanKeuangan._(this.lunas, this.codBelum, this.belumBayar, this.batal);
+  RingkasanKeuangan._(
+    this.lunas,
+    this.codBelum,
+    this.belumBayar,
+    this.belumKonfirmasi,
+    this.batal,
+  );
 
   factory RingkasanKeuangan.dari(List<Pesanan> semua, DateTime a, DateTime b) {
     final dalam = semua
@@ -83,6 +92,7 @@ class RingkasanKeuangan {
           )
           .toList(),
       dalam.where((p) => p.status == StatusPesanan.menunggu).toList(),
+      dalam.where((p) => !p.cod && p.status == StatusPesanan.dibayar).toList(),
       dalam.where((p) => p.status == StatusPesanan.dibatalkan).toList(),
     );
   }
@@ -103,6 +113,8 @@ class RingkasanKeuangan {
   int get rataRata => lunas.isEmpty ? 0 : totalDiterima ~/ lunas.length;
   int get nilaiCodBelum => codBelum.fold(0, (s, p) => s + p.total);
   int get nilaiBelumBayar => belumBayar.fold(0, (s, p) => s + p.total);
+  int get nilaiBelumKonfirmasi =>
+      belumKonfirmasi.fold(0, (s, p) => s + p.total);
   int get refund => batal.fold(0, (s, p) => s + (p.refund?.jumlah ?? 0));
 
   /// Produk terlaris: (nama, jumlah, nilai).
@@ -324,6 +336,10 @@ class _LaporanPageState extends State<LaporanPage> {
                     tebal: true,
                   ),
                   Divider(height: 22, color: w.garis),
+                  BarisRincian(
+                    'Sudah dibayar, belum dikonfirmasi (${r.belumKonfirmasi.length})',
+                    _rp(r.nilaiBelumKonfirmasi),
+                  ),
                   BarisRincian(
                     'COD belum diterima (${r.codBelum.length})',
                     _rp(r.nilaiCodBelum),
@@ -766,6 +782,10 @@ Future<Uint8List> buatPdfLaporan({
         baris('Biaya layanan (untuk aplikasi)', _rp(r.layanan)),
         baris('Total dibayar pembeli', _rp(r.totalDiterima), tebal: true),
         pw.SizedBox(height: 6),
+        baris(
+          'Sudah dibayar, belum dikonfirmasi (${r.belumKonfirmasi.length})',
+          _rp(r.nilaiBelumKonfirmasi),
+        ),
         baris(
           'COD belum diterima (${r.codBelum.length})',
           _rp(r.nilaiCodBelum),
