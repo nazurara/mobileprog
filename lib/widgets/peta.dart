@@ -1,7 +1,10 @@
+import 'dart:async';
+import 'dart:convert';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter_map/flutter_map.dart';
+import 'package:http/http.dart' as http;
 import 'package:latlong2/latlong.dart' show LatLng;
 
 import '../theme/app_theme.dart';
@@ -19,7 +22,8 @@ export 'package:latlong2/latlong.dart' show LatLng;
 
 // =====================================================================
 //  PETA (OpenStreetMap lewat flutter_map, gratis tanpa API key)
-//  Ubin peta dari CARTO (gaya "Voyager", versi gelap untuk mode gelap).
+//  Ubin peta jalan & satelit dari Esri (tanpa API key; CARTO sekarang
+//  meminta API key). Rute jalan asli dari OSRM.
 //  Dipakai di: profil UMKM (lokasi toko), atur toko (pilih titik),
 //  dan lacak pesanan (rute pengiriman).
 // =====================================================================
@@ -36,6 +40,9 @@ class PetaDasar extends StatelessWidget {
   final void Function(LatLng titik)? onKetuk;
   final MapController? pengendali;
 
+  /// true = foto satelit (seperti mode satelit di Google Maps).
+  final bool satelit;
+
   const PetaDasar({
     super.key,
     this.lapisan = const [],
@@ -45,6 +52,7 @@ class PetaDasar extends StatelessWidget {
     this.bisaDigeser = true,
     this.onKetuk,
     this.pengendali,
+    this.satelit = false,
   });
 
   @override
@@ -69,19 +77,40 @@ class PetaDasar extends StatelessWidget {
         onTap: onKetuk == null ? null : (_, titik) => onKetuk!(titik),
       ),
       children: [
-        TileLayer(
-          urlTemplate: gelap
-              ? 'https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}.png'
-              : 'https://{s}.basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png',
-          subdomains: const ['a', 'b', 'c', 'd'],
-          userAgentPackageName: 'id.warungminang.app',
-        ),
+        if (satelit) ...[
+          TileLayer(
+            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Imagery/MapServer/tile/{z}/{y}/{x}',
+            userAgentPackageName: 'id.warungminang.app',
+          ),
+          // Nama kota & jalan di atas foto satelit.
+          TileLayer(
+            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/Reference/World_Boundaries_and_Places/MapServer/tile/{z}/{y}/{x}',
+            userAgentPackageName: 'id.warungminang.app',
+          ),
+        ] else if (gelap) ...[
+          TileLayer(
+            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',
+            maxNativeZoom: 16,
+            userAgentPackageName: 'id.warungminang.app',
+          ),
+          TileLayer(
+            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',
+            maxNativeZoom: 16,
+            userAgentPackageName: 'id.warungminang.app',
+          ),
+        ] else
+          // Peta jalan berwarna (mirip Google Maps).
+          TileLayer(
+            urlTemplate: 'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+            userAgentPackageName: 'id.warungminang.app',
+          ),
         ...lapisan,
-        const RichAttributionWidget(
+        RichAttributionWidget(
           showFlutterMapAttribution: false,
           attributions: [
-            TextSourceAttribution('OpenStreetMap contributors'),
-            TextSourceAttribution('CARTO'),
+            const TextSourceAttribution('OpenStreetMap contributors'),
+            TextSourceAttribution(satelit ? 'Esri, Maxar' : 'Esri'),
+            const TextSourceAttribution('OSRM'),
           ],
         ),
       ],
@@ -203,6 +232,105 @@ LatLng _bezier(LatLng a, LatLng c, LatLng b, double t) {
   );
 }
 
+// ---------------------------------------------------------------------
+//  RUTE MENGIKUTI JALAN ASLI (OSRM, gratis tanpa API key)
+//  Kalau gagal (offline, server sibuk, beda pulau tanpa jalan), dipakai
+//  rute melengkung sebagai cadangan.
+// ---------------------------------------------------------------------
+
+final Map<String, Future<RuteJalan?>> _cacheRute = {};
+
+/// Rute jalan asli + jarak (km) & perkiraan waktu (menit).
+class RuteJalan {
+  final List<LatLng> titik;
+  final double km;
+  final double menit;
+  const RuteJalan(this.titik, this.km, this.menit);
+}
+
+Future<RuteJalan?> ambilRuteJalan(LatLng a, LatLng b) {
+  String f(double x) => x.toStringAsFixed(5);
+  final kunci =
+      '${f(a.latitude)},${f(a.longitude)};${f(b.latitude)},${f(b.longitude)}';
+  return _cacheRute.putIfAbsent(kunci, () async {
+    try {
+      final url = Uri.parse(
+        'https://router.project-osrm.org/route/v1/driving/'
+        '${f(a.longitude)},${f(a.latitude)};${f(b.longitude)},${f(b.latitude)}'
+        '?overview=full&geometries=geojson',
+      );
+      final res = await http.get(url).timeout(const Duration(seconds: 10));
+      if (res.statusCode != 200) return null;
+      final data = jsonDecode(res.body) as Map<String, dynamic>;
+      final rute = (data['routes'] as List?)?.firstOrNull as Map?;
+      if (rute == null) return null;
+      final koordinat = (rute['geometry']?['coordinates'] as List?) ?? [];
+      var titik = [
+        for (final k in koordinat)
+          LatLng((k[1] as num).toDouble(), (k[0] as num).toDouble()),
+      ];
+      if (titik.length < 2) return null;
+      // Diringankan supaya animasi tetap mulus.
+      if (titik.length > 600) {
+        final langkah = (titik.length / 600).ceil();
+        titik = [
+          for (var i = 0; i < titik.length; i += langkah) titik[i],
+          titik.last,
+        ];
+      }
+      return RuteJalan(
+        titik,
+        ((rute['distance'] as num?) ?? 0) / 1000,
+        ((rute['duration'] as num?) ?? 0) / 60,
+      );
+    } catch (e) {
+      debugPrint('rute jalan: $e');
+      _cacheRute.remove(kunci); // coba lagi lain kali
+      return null;
+    }
+  });
+}
+
+/// Titik di rute pada progres [t] (0 = awal, 1 = akhir), dihitung
+/// menurut JARAK sepanjang rute (bukan jumlah titik), supaya kurir
+/// bergerak rata di jalan yang berkelok.
+LatLng titikDiRuteMenurutJarak(List<LatLng> rute, double t) {
+  if (rute.length < 2) return rute.isEmpty ? pusatSumbar : rute.first;
+  final panjang = <double>[0];
+  for (var i = 1; i < rute.length; i++) {
+    panjang.add(panjang.last + jarakKm(rute[i - 1], rute[i]));
+  }
+  final target = panjang.last * t.clamp(0.0, 1.0);
+  for (var i = 1; i < rute.length; i++) {
+    if (panjang[i] >= target) {
+      final seg = panjang[i] - panjang[i - 1];
+      final f = seg == 0 ? 0.0 : (target - panjang[i - 1]) / seg;
+      final a = rute[i - 1], b = rute[i];
+      return LatLng(
+        a.latitude + (b.latitude - a.latitude) * f,
+        a.longitude + (b.longitude - a.longitude) * f,
+      );
+    }
+  }
+  return rute.last;
+}
+
+/// Bagian rute yang sudah ditempuh sampai progres [t].
+List<LatLng> ruteDitempuh(List<LatLng> rute, double t) {
+  if (rute.length < 2) return rute;
+  final panjang = <double>[0];
+  for (var i = 1; i < rute.length; i++) {
+    panjang.add(panjang.last + jarakKm(rute[i - 1], rute[i]));
+  }
+  final target = panjang.last * t.clamp(0.0, 1.0);
+  final hasil = <LatLng>[rute.first];
+  for (var i = 1; i < rute.length && panjang[i] < target; i++) {
+    hasil.add(rute[i]);
+  }
+  hasil.add(titikDiRuteMenurutJarak(rute, t));
+  return hasil;
+}
+
 /// Titik di rute pada progres [t] (0 = awal, 1 = akhir).
 LatLng titikDiRute(List<LatLng> rute, double t) {
   if (rute.isEmpty) return pusatSumbar;
@@ -315,4 +443,48 @@ LatLng titikAlamat(String kota, String provinsi) {
   return _kota[k] ??
       _provinsi[provinsi.toLowerCase().trim()] ??
       const LatLng(-6.2088, 106.8456);
+}
+
+/// Tombol kecil "Satelit" / "Peta" untuk ditaruh di atas peta.
+class TombolLapisanPeta extends StatelessWidget {
+  final bool satelit;
+  final VoidCallback onTap;
+
+  const TombolLapisanPeta({
+    super.key,
+    required this.satelit,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Material(
+      color: Theme.of(context).colorScheme.surface,
+      elevation: 3,
+      borderRadius: BorderRadius.circular(12),
+      child: InkWell(
+        borderRadius: BorderRadius.circular(12),
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(
+                satelit ? Icons.map_outlined : Icons.satellite_alt,
+                size: 18,
+                color: w.aksen,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                satelit ? 'Peta' : 'Satelit',
+                style: Huruf.isi(context, 12.5, tebal: FontWeight.w700),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }

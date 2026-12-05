@@ -1031,7 +1031,7 @@ class _BarisPesan extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final animasi = (Widget c, Alignment a) => TweenAnimationBuilder<double>(
+    Widget animasi(Widget c, Alignment a) => TweenAnimationBuilder<double>(
       tween: Tween(begin: 0, end: 1),
       duration: const Duration(milliseconds: 300),
       curve: Curves.easeOutBack,

@@ -599,25 +599,49 @@ class _LokasiToko extends StatelessWidget {
     Navigator.push(
       context,
       MaterialPageRoute<void>(
-        builder: (_) => Scaffold(
-          appBar: AppBar(title: Text('Lokasi ${umkm.nama}')),
-          body: PetaDasar(
-            pusat: titik,
-            zoom: 15,
-            lapisan: [
-              MarkerLayer(
-                markers: [
-                  markerPin(
-                    titik,
-                    PinPeta(
-                      isi: LogoToko(umkm: umkm, ukuran: 38, bingkai: false),
+        builder: (_) {
+          var satelit = false;
+          return StatefulBuilder(
+            builder: (context, atur) => Scaffold(
+              appBar: AppBar(title: Text('Lokasi ${umkm.nama}')),
+              body: Stack(
+                children: [
+                  Positioned.fill(
+                    child: PetaDasar(
+                      pusat: titik,
+                      zoom: 16,
+                      satelit: satelit,
+                      lapisan: [
+                        MarkerLayer(
+                          markers: [
+                            markerPin(
+                              titik,
+                              PinPeta(
+                                isi: LogoToko(
+                                  umkm: umkm,
+                                  ukuran: 38,
+                                  bingkai: false,
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ],
+                    ),
+                  ),
+                  Positioned(
+                    right: 12,
+                    bottom: 34,
+                    child: TombolLapisanPeta(
+                      satelit: satelit,
+                      onTap: () => atur(() => satelit = !satelit),
                     ),
                   ),
                 ],
               ),
-            ],
-          ),
-        ),
+            ),
+          );
+        },
       ),
     );
   }

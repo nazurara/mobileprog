@@ -707,9 +707,10 @@ class _Ujung extends StatelessWidget {
   }
 }
 
-/// Peta rute: toko -> tujuan, jalur yang sudah ditempuh berwarna penuh,
-/// kurir bergerak (animasi) ke posisinya.
-class _PetaRute extends StatelessWidget {
+/// Peta rute: toko -> tujuan mengikuti jalan asli, jalur yang sudah
+/// ditempuh berwarna penuh, kurir bergerak (animasi) ke posisinya.
+/// Di peta besar ada tombol Peta / Satelit.
+class _PetaRute extends StatefulWidget {
   final LatLng asal;
   final LatLng tujuan;
   final double progres;
@@ -725,37 +726,76 @@ class _PetaRute extends StatelessWidget {
   });
 
   @override
+  State<_PetaRute> createState() => _PetaRuteState();
+}
+
+class _PetaRuteState extends State<_PetaRute> {
+  RuteJalan? _jalan;
+  bool _satelit = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _muat();
+  }
+
+  @override
+  void didUpdateWidget(covariant _PetaRute lama) {
+    super.didUpdateWidget(lama);
+    if (lama.asal != widget.asal || lama.tujuan != widget.tujuan) {
+      _jalan = null;
+      _muat();
+    }
+  }
+
+  Future<void> _muat() async {
+    final r = await ambilRuteJalan(widget.asal, widget.tujuan);
+    if (mounted && r != null) setState(() => _jalan = r);
+  }
+
+  @override
   Widget build(BuildContext context) {
     final w = context.wm;
-    final rute = ruteMelengkung(asal, tujuan);
-    return TweenAnimationBuilder<double>(
-      tween: Tween(begin: 0, end: progres),
+    final asal = widget.asal;
+    final tujuan = widget.tujuan;
+    final rute = _jalan?.titik ?? ruteMelengkung(asal, tujuan);
+    final asli = _jalan != null;
+
+    final peta = TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: widget.progres),
       duration: const Duration(milliseconds: 1600),
       curve: Curves.easeInOutCubic,
       builder: (context, t, _) {
-        final n = (t * (rute.length - 1)).floor();
-        final kurir = titikDiRute(rute, t);
-        final ditempuh = [...rute.take(n + 1), kurir];
+        final kurir = titikDiRuteMenurutJarak(rute, t);
+        final ditempuh = ruteDitempuh(rute, t);
         return PetaDasar(
-          bisaDigeser: !kecil,
+          satelit: _satelit,
+          bisaDigeser: !widget.kecil,
           pas: CameraFit.coordinates(
-            coordinates: [asal, tujuan],
-            padding: EdgeInsets.fromLTRB(50, kecil ? 70 : 90, 50, 40),
-            maxZoom: 12,
+            coordinates: rute,
+            padding: EdgeInsets.fromLTRB(50, widget.kecil ? 70 : 90, 50, 40),
+            maxZoom: 14,
           ),
           lapisan: [
             PolylineLayer(
               polylines: [
+                // Seluruh rute (seperti garis biru di Google Maps).
                 Polyline(
                   points: rute,
-                  strokeWidth: 4,
-                  color: w.aksen.withValues(alpha: 0.45),
-                  pattern: const StrokePattern.dotted(spacingFactor: 2),
+                  strokeWidth: asli ? 6 : 4,
+                  color: asli
+                      ? const Color(0xFF8AB4F8)
+                      : w.aksen.withValues(alpha: 0.45),
+                  borderStrokeWidth: asli ? 2 : 0,
+                  borderColor: const Color(0xFF3B6FD1),
+                  pattern: asli
+                      ? const StrokePattern.solid()
+                      : const StrokePattern.dotted(spacingFactor: 2),
                 ),
                 if (t > 0)
                   Polyline(
                     points: ditempuh,
-                    strokeWidth: 5,
+                    strokeWidth: 6,
                     color: w.aksen,
                     borderStrokeWidth: 2,
                     borderColor: Colors.white.withValues(alpha: 0.9),
@@ -771,10 +811,14 @@ class _PetaRute extends StatelessWidget {
                 markerPin(
                   asal,
                   PinPeta(
-                    isi: LogoToko(umkm: umkm, ukuran: 38, bingkai: false),
+                    isi: LogoToko(
+                      umkm: widget.umkm,
+                      ukuran: 38,
+                      bingkai: false,
+                    ),
                   ),
                 ),
-                if (t > 0.05 && t < 1)
+                if (t > 0.02 && t < 1)
                   Marker(
                     point: kurir,
                     width: 60,
@@ -787,6 +831,52 @@ class _PetaRute extends StatelessWidget {
         );
       },
     );
+
+    if (widget.kecil) return peta;
+
+    return Stack(
+      children: [
+        Positioned.fill(child: peta),
+        // Tombol Peta / Satelit
+        Positioned(
+          right: 12,
+          bottom: 28,
+          child: TombolLapisanPeta(
+            satelit: _satelit,
+            onTap: () => setState(() => _satelit = !_satelit),
+          ),
+        ),
+        // Jarak & waktu tempuh lewat jalan.
+        if (_jalan != null)
+          Positioned(
+            left: 12,
+            bottom: 28,
+            child: Material(
+              color: Theme.of(context).colorScheme.surface,
+              elevation: 3,
+              borderRadius: BorderRadius.circular(12),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 9,
+                ),
+                child: Text(
+                  '${_jalan!.km.toStringAsFixed(0)} km lewat jalan'
+                  ' · ±${_waktu(_jalan!.menit)}',
+                  style: Huruf.isi(context, 12.5, tebal: FontWeight.w700),
+                ),
+              ),
+            ),
+          ),
+      ],
+    );
+  }
+
+  String _waktu(double menit) {
+    if (menit < 60) return '${menit.round()} mnt';
+    final j = menit ~/ 60;
+    final m = (menit % 60).round();
+    return m == 0 ? '$j jam' : '$j jam $m mnt';
   }
 }
 

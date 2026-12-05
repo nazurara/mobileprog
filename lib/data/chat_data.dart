@@ -369,8 +369,9 @@ class Percakapan extends ChangeNotifier {
       debugPrint('asisten: $e');
       balasan = umkm.pesanOtomatis;
     }
-    if (perluSapa && !dariAI)
+    if (perluSapa && !dariAI) {
       balasan = 'Salamaik datang, sanak! 👋\n\n$balasan';
+    }
     // Jeda "sedang mengetik" minimal supaya terasa wajar.
     final sisa = 700 - DateTime.now().difference(mulai).inMilliseconds;
     if (sisa > 0) await Future.delayed(Duration(milliseconds: sisa));

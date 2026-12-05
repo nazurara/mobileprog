@@ -49,8 +49,9 @@ class AsistenToko {
 
     // 2. Tanya-jawab kata kunci, lalu pesan umum.
     final tj = umkm.cariJawaban(t);
-    if (tj != null)
+    if (tj != null) {
       return (tj.jawab.replaceAll('{stok}', _teksStok(umkm)), false);
+    }
     final nama = umkm.pemilik.isNotEmpty
         ? umkm.pemilik.split(' ').first
         : 'penjual';
