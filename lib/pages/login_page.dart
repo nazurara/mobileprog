@@ -28,6 +28,11 @@ class _LoginPageState extends State<LoginPage> {
   static final RegExp _polaEmail = RegExp(r'^[^@\s]+@[^@\s]+\.[^@\s]+$');
 
   final _kunci = GlobalKey<FormState>();
+
+  /// Untuk mengukur tinggi lembar form di HP, supaya foto mengisi sisa
+  /// layar dan semua tombol terlihat tanpa menggulir.
+  final _kunciLembar = GlobalKey();
+  double? _tinggiLembar;
   final _nama = TextEditingController();
   final _email = TextEditingController();
   final _sandi = TextEditingController();
@@ -155,23 +160,43 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ----- Tata letak HP -----
+  // Tampilan klasik: foto di atas, lembar form di bawah. Tinggi foto
+  // menyesuaikan sisa layar (diukur dari tinggi form), jadi tombol
+  // terbawah tetap terlihat tanpa menggulir dan rumah gadang tetap tampak.
   Widget _tataHp() {
     final w = context.wm;
     final tinggiLayar = MediaQuery.sizeOf(context).height;
-    final tinggiFoto = (tinggiLayar * 0.42).clamp(300.0, 420.0);
+    final lembar = _tinggiLembar ?? 560;
+    final tinggiFoto = (tinggiLayar - lembar).clamp(
+      190.0,
+      (tinggiLayar * 0.55).clamp(190.0, 460.0),
+    );
+    // Teks besar hanya kalau fotonya cukup tinggi, supaya tidak menutupi
+    // rumah gadang.
+    final adaTeks = tinggiFoto >= 330;
+
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      final h = _kunciLembar.currentContext?.size?.height;
+      if (!mounted || h == null) return;
+      if ((h - (_tinggiLembar ?? 0)).abs() > 1) {
+        setState(() => _tinggiLembar = h);
+      }
+    });
 
     return SingleChildScrollView(
       keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
       child: Stack(
         children: [
-          SizedBox(
+          AnimatedContainer(
+            duration: const Duration(milliseconds: 250),
             height: tinggiFoto + 40,
             width: double.infinity,
-            child: const _FotoPembuka(),
+            child: _FotoPembuka(ringan: !adaTeks),
           ),
           Padding(
             padding: EdgeInsets.only(top: tinggiFoto),
             child: Container(
+              key: _kunciLembar,
               decoration: BoxDecoration(
                 color: w.latar,
                 borderRadius: const BorderRadius.vertical(
@@ -182,10 +207,10 @@ class _LoginPageState extends State<LoginPage> {
                 top: false,
                 child: Column(
                   children: [
-                    const SizedBox(height: 18),
+                    const SizedBox(height: 16),
                     const _BarisWajik(),
                     Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 22, 22, 24),
+                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
                       child: _form(),
                     ),
                   ],
@@ -193,13 +218,13 @@ class _LoginPageState extends State<LoginPage> {
               ),
             ),
           ),
-          // Teks di atas foto
-          Positioned(
-            left: 22,
-            right: 22,
-            top: tinggiFoto - 150,
-            child: const _TeksPembuka(ukuran: 30),
-          ),
+          if (adaTeks)
+            Positioned(
+              left: 22,
+              right: 22,
+              top: tinggiFoto - 130,
+              child: const _TeksPembuka(ukuran: 26),
+            ),
         ],
       ),
     );
@@ -284,6 +309,8 @@ class _LoginPageState extends State<LoginPage> {
 
   Widget _form() {
     final w = context.wm;
+    // Versi ringkas untuk HP supaya semua tombol muat satu layar.
+    final padat = MediaQuery.sizeOf(context).width < 860;
 
     return _MasukHalus(
       child: Form(
@@ -300,9 +327,9 @@ class _LoginPageState extends State<LoginPage> {
                   children: [
                     Text(
                       _daftar ? 'Jadi sanak baru' : 'Salamaik datang!',
-                      style: Huruf.judul(context, 30),
+                      style: Huruf.judul(context, padat ? 28 : 30),
                     ),
-                    const SizedBox(height: 8),
+                    SizedBox(height: padat ? 4 : 8),
                     Text(
                       _daftar
                           ? 'Daftar supaya pesanan, alamat, dan favoritmu '
@@ -319,7 +346,7 @@ class _LoginPageState extends State<LoginPage> {
                   ],
                 ),
               ),
-              const SizedBox(height: 24),
+              SizedBox(height: padat ? 16 : 24),
 
               // Kolom nama hanya saat mendaftar.
               AnimatedSize(
@@ -328,7 +355,7 @@ class _LoginPageState extends State<LoginPage> {
                 alignment: Alignment.topCenter,
                 child: _daftar
                     ? Padding(
-                        padding: const EdgeInsets.only(bottom: 16),
+                        padding: EdgeInsets.only(bottom: padat ? 12 : 16),
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
@@ -361,7 +388,7 @@ class _LoginPageState extends State<LoginPage> {
                     : 'Masukkan email yang valid',
                 decoration: const InputDecoration(hintText: 'nama@email.com'),
               ),
-              const SizedBox(height: 16),
+              SizedBox(height: padat ? 12 : 16),
 
               _label('Kata sandi'),
               TextFormField(
@@ -423,9 +450,25 @@ class _LoginPageState extends State<LoginPage> {
                       )
                     : Align(
                         alignment: Alignment.centerRight,
-                        child: TextButton(
-                          onPressed: _memproses ? null : _lupaSandi,
-                          child: const Text('Lupa kata sandi?'),
+                        child: Tekan(
+                          onTap: _memproses ? null : _lupaSandi,
+                          child: Padding(
+                            padding: EdgeInsets.fromLTRB(
+                              8,
+                              padat ? 10 : 12,
+                              2,
+                              padat ? 12 : 16,
+                            ),
+                            child: Text(
+                              'Lupa kata sandi?',
+                              style: Huruf.isi(
+                                context,
+                                13,
+                                warna: w.aksen,
+                                tebal: FontWeight.w700,
+                              ),
+                            ),
+                          ),
                         ),
                       ),
               ),
@@ -476,7 +519,7 @@ class _LoginPageState extends State<LoginPage> {
                 memuat: _memproses,
                 onPressed: _kirim,
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: padat ? 12 : 18),
 
               // Belum punya akun? Daftar di sini
               Center(
@@ -526,7 +569,7 @@ class _LoginPageState extends State<LoginPage> {
                 tinggi: 50,
                 onPressed: _memproses ? null : _lanjutTamu,
               ),
-              const SizedBox(height: 18),
+              SizedBox(height: padat ? 10 : 18),
               Text(
                 'Dengan masuk, kamu menyetujui Syarat & Privasi.',
                 textAlign: TextAlign.center,
@@ -547,7 +590,10 @@ class _LoginPageState extends State<LoginPage> {
 /// Foto rumah gadang yang perlahan membesar (efek "Ken Burns"),
 /// dengan gradasi gelap supaya teks putih terbaca.
 class _FotoPembuka extends StatefulWidget {
-  const _FotoPembuka();
+  /// true = gradasi tipis (foto pendek tanpa teks besar), supaya rumah
+  /// gadang tetap terang.
+  final bool ringan;
+  const _FotoPembuka({this.ringan = false});
 
   @override
   State<_FotoPembuka> createState() => _FotoPembukaState();
@@ -581,6 +627,8 @@ class _FotoPembukaState extends State<_FotoPembuka>
             child: Image.asset(
               'assets/images/hero_ranah_minang.jpg',
               fit: BoxFit.cover,
+              // Fokus ke rumah gadang (agak ke kiri, tengah foto).
+              alignment: const Alignment(-0.2, -0.1),
               errorBuilder: (_, _, _) => Container(color: WM.marunTua),
             ),
           ),
@@ -589,12 +637,18 @@ class _FotoPembukaState extends State<_FotoPembuka>
               gradient: LinearGradient(
                 begin: Alignment.topCenter,
                 end: Alignment.bottomCenter,
-                colors: [
-                  Colors.black.withValues(alpha: 0.05),
-                  const Color(0xFF2C1414).withValues(alpha: 0.35),
-                  const Color(0xFF3A1420).withValues(alpha: 0.85),
-                ],
-                stops: const [0, 0.45, 1],
+                colors: widget.ringan
+                    ? [
+                        Colors.transparent,
+                        Colors.transparent,
+                        const Color(0xFF3A1420).withValues(alpha: 0.35),
+                      ]
+                    : [
+                        Colors.black.withValues(alpha: 0.05),
+                        const Color(0xFF2C1414).withValues(alpha: 0.35),
+                        const Color(0xFF3A1420).withValues(alpha: 0.85),
+                      ],
+                stops: const [0, 0.6, 1],
               ),
             ),
           ),
