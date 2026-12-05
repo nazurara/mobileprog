@@ -62,6 +62,10 @@ class KatalogService extends ChangeNotifier {
   /// Selesai saat data pertama dari Firestore datang (paling lama 5 detik).
   Future<void> get siap => _siap.future;
 
+  /// true = data pertama sudah datang (atau sudah lewat 5 detik).
+  /// Sebelum itu Beranda menampilkan kerangka (skeleton).
+  bool get sudahSiap => _siap.isCompleted;
+
   // ----- Mulai mendengarkan Firestore -----
 
   /// Dipanggil sekali dari main() setelah Firebase siap.
@@ -118,7 +122,9 @@ class KatalogService extends ChangeNotifier {
   }
 
   void _tandaiSiap() {
-    if (!_siap.isCompleted) _siap.complete();
+    if (_siap.isCompleted) return;
+    _siap.complete();
+    notifyListeners();
   }
 
   // ----- Unggah data awal (sekali, oleh admin) -----

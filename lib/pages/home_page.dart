@@ -14,6 +14,7 @@ import '../services/profil_service.dart';
 import '../theme/app_theme.dart';
 import '../theme/responsive.dart';
 import '../services/katalog_service.dart';
+import '../widgets/kerangka.dart';
 import '../widgets/gambar.dart';
 import '../widgets/kartu_produk.dart';
 import '../widgets/tekan.dart';
@@ -60,10 +61,34 @@ class BerandaPage extends StatelessWidget {
               children: [
                 bagian(const _Kepala(), atas: 12),
                 bagian(const _KolomCariPalsu(), atas: 18),
-                bagian(const _Banner(), atas: 20),
-                bagian(const _BagianKategori()),
-                bagian(const _BagianDirindukan()),
-                bagian(const _BagianUmkm()),
+                // Selama data pertama belum datang: kerangka (skeleton).
+                AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 450),
+                  switchInCurve: Curves.easeOutCubic,
+                  layoutBuilder: (kini, lama) => Stack(
+                    alignment: Alignment.topCenter,
+                    children: [...lama, ?kini],
+                  ),
+                  child: KatalogService.instance.sudahSiap
+                      ? Column(
+                          key: const ValueKey('isi'),
+                          children: [
+                            bagian(const _Banner(), atas: 20),
+                            bagian(const _BagianKategori()),
+                            bagian(const _BagianDirindukan()),
+                            bagian(const _BagianUmkm()),
+                          ],
+                        )
+                      : Column(
+                          key: const ValueKey('kerangka'),
+                          children: [
+                            bagian(const _KerangkaBanner(), atas: 20),
+                            bagian(const _KerangkaKategori()),
+                            bagian(const _KerangkaProduk()),
+                            bagian(const _KerangkaUmkm()),
+                          ],
+                        ),
+                ),
                 bagian(const _CatatanKaki(), atas: 26),
               ],
             ),
@@ -961,6 +986,249 @@ class _MasukPelan extends StatelessWidget {
         child: Transform.translate(offset: Offset(0, 16 * (1 - t)), child: c),
       ),
       child: child,
+    );
+  }
+}
+
+// ---------------------------------------------------------------------
+//  KERANGKA (skeleton) selama isi Beranda dimuat
+// ---------------------------------------------------------------------
+
+class _KerangkaJudul extends StatelessWidget {
+  final double lebar;
+  final bool aksi;
+  const _KerangkaJudul({this.lebar = 190, this.aksi = false});
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.only(bottom: 16),
+    child: Row(
+      children: [
+        KotakKerangka(lebar: lebar, tinggi: 20, sudut: 6),
+        const Spacer(),
+        if (aksi) const KotakKerangka(lebar: 70, tinggi: 14, sudut: 6),
+      ],
+    ),
+  );
+}
+
+class _KerangkaBanner extends StatelessWidget {
+  const _KerangkaBanner();
+
+  @override
+  Widget build(BuildContext context) {
+    return Kilau(
+      child: Column(
+        children: [
+          KotakKerangka(
+            lebar: double.infinity,
+            tinggi: context.diHp ? 200 : 240,
+            sudut: 26,
+          ),
+          const SizedBox(height: 12),
+          const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              KotakKerangka(lebar: 22, tinggi: 7, sudut: 8),
+              SizedBox(width: 6),
+              KotakKerangka(lebar: 7, tinggi: 7, sudut: 8),
+              SizedBox(width: 6),
+              KotakKerangka(lebar: 7, tinggi: 7, sudut: 8),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KerangkaKategori extends StatelessWidget {
+  const _KerangkaKategori();
+
+  @override
+  Widget build(BuildContext context) {
+    return Kilau(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _KerangkaJudul(lebar: 210),
+          LayoutBuilder(
+            builder: (context, c) {
+              final kolom = c.maxWidth >= 640 ? 6 : 3;
+              const jarak = 12.0;
+              final lebar = (c.maxWidth - jarak * (kolom - 1)) / kolom;
+              final ukuran = lebar.clamp(0.0, 132.0);
+              return Wrap(
+                spacing: jarak,
+                runSpacing: jarak,
+                children: [
+                  for (var i = 0; i < 6; i++)
+                    SizedBox(
+                      width: lebar,
+                      child: Center(
+                        child: Column(
+                          children: [
+                            KotakKerangka(
+                              lebar: ukuran,
+                              tinggi: ukuran * 0.8,
+                              sudut: 20,
+                            ),
+                            const SizedBox(height: 8),
+                            KotakKerangka(
+                              lebar: ukuran * 0.6,
+                              tinggi: 11,
+                              sudut: 5,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KerangkaProduk extends StatelessWidget {
+  const _KerangkaProduk();
+
+  @override
+  Widget build(BuildContext context) {
+    return Kilau(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _KerangkaJudul(lebar: 170, aksi: true),
+          LayoutBuilder(
+            builder: (context, c) {
+              const jarak = 14.0;
+              final terlihat = c.maxWidth >= 900
+                  ? 4
+                  : c.maxWidth >= 600
+                  ? 3
+                  : 2;
+              final lebarKartu =
+                  (c.maxWidth - jarak * (terlihat - 1)) / terlihat;
+              return Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  for (var i = 0; i < terlihat; i++) ...[
+                    if (i > 0) const SizedBox(width: jarak),
+                    SizedBox(
+                      width: lebarKartu,
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          KotakKerangka(
+                            lebar: double.infinity,
+                            tinggi: lebarKartu * 0.86,
+                            sudut: 20,
+                          ),
+                          const SizedBox(height: 12),
+                          KotakKerangka(lebar: lebarKartu * 0.4, tinggi: 9),
+                          const SizedBox(height: 8),
+                          KotakKerangka(lebar: lebarKartu * 0.85, tinggi: 13),
+                          const SizedBox(height: 6),
+                          KotakKerangka(lebar: lebarKartu * 0.6, tinggi: 13),
+                          const SizedBox(height: 12),
+                          Row(
+                            children: [
+                              KotakKerangka(
+                                lebar: lebarKartu * 0.45,
+                                tinggi: 16,
+                              ),
+                              const Spacer(),
+                              const KotakKerangka(
+                                tinggi: 30,
+                                lebar: 30,
+                                bulat: true,
+                              ),
+                            ],
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ],
+              );
+            },
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _KerangkaUmkm extends StatelessWidget {
+  const _KerangkaUmkm();
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Kilau(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          const _KerangkaJudul(lebar: 230),
+          LayoutBuilder(
+            builder: (context, c) {
+              final lebar = c.maxWidth >= 900
+                  ? (c.maxWidth - 14 * 2) / 3
+                  : (c.maxWidth * 0.78).clamp(0.0, 320.0);
+              final jumlah = c.maxWidth >= 900 ? 3 : 2;
+              return SizedBox(
+                height: 112,
+                child: ClipRect(
+                  child: OverflowBox(
+                    alignment: Alignment.centerLeft,
+                    maxWidth: double.infinity,
+                    child: Row(
+                      children: [
+                        for (var i = 0; i < jumlah; i++) ...[
+                          if (i > 0) const SizedBox(width: 14),
+                          Container(
+                            width: lebar,
+                            height: 112,
+                            padding: const EdgeInsets.all(12),
+                            decoration: BoxDecoration(
+                              borderRadius: BorderRadius.circular(20),
+                              border: Border.all(color: w.garis),
+                            ),
+                            child: const Row(
+                              children: [
+                                KotakKerangka(lebar: 86, tinggi: 88, sudut: 16),
+                                SizedBox(width: 12),
+                                Expanded(
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.center,
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    children: [
+                                      KotakKerangka(lebar: 90, tinggi: 9),
+                                      SizedBox(height: 8),
+                                      KotakKerangka(lebar: 140, tinggi: 14),
+                                      SizedBox(height: 8),
+                                      KotakKerangka(lebar: 100, tinggi: 11),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
     );
   }
 }

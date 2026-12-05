@@ -8,6 +8,7 @@ import 'package:flutter_web_plugins/url_strategy.dart';
 import 'firebase_options.dart';
 import 'pages/app_shell.dart';
 import 'pages/login_page.dart';
+import 'pages/pembuka_page.dart';
 import 'services/auth_service.dart';
 import 'services/data_akun.dart';
 import 'services/katalog_service.dart';
@@ -20,23 +21,32 @@ import 'theme/app_theme.dart';
 //  Platform oleh-oleh dari 6 UMKM pilihan Sumatera Barat.
 //
 //  Alur:
-//    Aplikasi dibuka -> Halaman Masuk (Masuk / Daftar / Lihat-lihat dulu)
+//    Aplikasi dibuka -> animasi pembuka (sambil menyiapkan Firebase)
+//      -> Halaman Masuk (Masuk / Daftar / Lihat-lihat dulu)
+//      -> atau langsung Beranda kalau sudah pernah masuk
 //    Tamu mau belanja -> jendela "Masuk dulu, sanak" -> Masuk / Daftar
 //  Tema terang/gelap: lib/theme/app_theme.dart
 //  Ukuran layar   : lib/theme/responsive.dart
 // =====================================================================
 
-Future<void> main() async {
+void main() {
   usePathUrlStrategy(); // alamat web tanpa tanda #
   WidgetsFlutterBinding.ensureInitialized();
+  // Aplikasi langsung tampil dengan animasi pembuka; persiapan berjalan
+  // di belakang (lihat [siapkanAplikasi]).
+  runApp(const WarungMinangApp());
+}
+
+/// Firebase, sesi login lama, tema, dan data awal. Ditunggu oleh
+/// animasi pembuka sebelum masuk ke Halaman Masuk / Beranda.
+Future<void> siapkanAplikasi() async {
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
-  // Tunggu sesi login lama dipulihkan sebelum aplikasi tampil.
+  // Tunggu sesi login lama dipulihkan.
   await FirebaseAuth.instance.authStateChanges().first;
   await TemaModel.instance.muat();
   ProfilService.instance;
   KatalogService.instance.mulai(); // produk & UMKM dari Firestore
   pasangDataAkun(); // keranjang, favorit, pesanan mengikuti akun
-  runApp(const WarungMinangApp());
 }
 
 class WarungMinangApp extends StatelessWidget {
@@ -61,7 +71,10 @@ class WarungMinangApp extends StatelessWidget {
             PointerDeviceKind.trackpad,
           },
         ),
-        home: const Gerbang(),
+        home: PembukaAplikasi(
+          siapkan: siapkanAplikasi,
+          lanjut: (_) => const Gerbang(),
+        ),
       ),
     );
   }
