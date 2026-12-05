@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 // =====================================================================
 //  AUTH SERVICE
 //  - Masuk / daftar dengan email + kata sandi (Firebase Auth)
+//  - Masuk dengan Google (jendela izin dari Google)
 //  - Ubah nama dan ganti kata sandi
 //  - Mode tamu: tidak membuat akun, data tidak disimpan
 // =====================================================================
@@ -56,6 +57,33 @@ class AuthService extends ChangeNotifier {
       email: email.trim(),
       password: sandi,
     );
+  }
+
+  /// Masuk / daftar dengan akun Google (gratis di paket Spark).
+  /// Google menampilkan jendela izin (nama, email, foto profil).
+  /// Hasil: true = berhasil, false = dibatalkan pengguna.
+  Future<bool> masukGoogle() async {
+    final penyedia = GoogleAuthProvider()
+      ..setCustomParameters({'prompt': 'select_account'});
+    try {
+      if (kIsWeb) {
+        await FirebaseAuth.instance.signInWithPopup(penyedia);
+      } else {
+        await FirebaseAuth.instance.signInWithProvider(penyedia);
+      }
+      return true;
+    } on FirebaseAuthException catch (e) {
+      const batal = {
+        'popup-closed-by-user',
+        'cancelled-popup-request',
+        'web-context-canceled',
+        'web-context-cancelled',
+        'canceled',
+        'user-cancelled',
+      };
+      if (batal.contains(e.code)) return false;
+      rethrow;
+    }
   }
 
   Future<void> daftar({
@@ -126,6 +154,14 @@ class AuthService extends ChangeNotifier {
         return 'Terlalu banyak percobaan. Coba lagi nanti.';
       case 'user-disabled':
         return 'Akun ini dinonaktifkan.';
+      case 'popup-blocked':
+        return 'Jendela Google diblokir browser. Izinkan pop-up, lalu coba lagi.';
+      case 'operation-not-allowed':
+        return 'Masuk dengan Google belum diaktifkan di Firebase Console.';
+      case 'unauthorized-domain':
+        return 'Alamat web ini belum diizinkan di Firebase (Authorized domains).';
+      case 'account-exists-with-different-credential':
+        return 'Email ini sudah terdaftar dengan cara lain. Masuk pakai email & kata sandi.';
       default:
         return 'Gagal (${e.code}). Coba lagi.';
     }

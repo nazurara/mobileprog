@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
 
@@ -71,6 +73,35 @@ class _LoginPageState extends State<LoginPage> {
       nav.pop();
     } else {
       AuthService.instance.lanjutSebagaiTamu();
+    }
+  }
+
+  Future<void> _masukGoogle() async {
+    FocusScope.of(context).unfocus();
+    setState(() {
+      _memproses = true;
+      _galat = null;
+    });
+    try {
+      final berhasil = await AuthService.instance.masukGoogle();
+      if (!mounted) return;
+      if (berhasil) {
+        _keToko();
+      } else {
+        setState(() => _memproses = false); // dibatalkan
+      }
+    } on FirebaseAuthException catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _galat = AuthService.pesanGalat(e);
+        _memproses = false;
+      });
+    } catch (_) {
+      if (!mounted) return;
+      setState(() {
+        _galat = 'Gagal masuk dengan Google. Coba lagi.';
+        _memproses = false;
+      });
     }
   }
 
@@ -519,6 +550,11 @@ class _LoginPageState extends State<LoginPage> {
                 memuat: _memproses,
                 onPressed: _kirim,
               ),
+              SizedBox(height: padat ? 10 : 12),
+              _TombolGoogle(
+                teks: _daftar ? 'Daftar dengan Google' : 'Masuk dengan Google',
+                onTap: _memproses ? null : _masukGoogle,
+              ),
               SizedBox(height: padat ? 12 : 18),
 
               // Belum punya akun? Daftar di sini
@@ -740,4 +776,105 @@ class _MasukHalus extends StatelessWidget {
       child: child,
     );
   }
+}
+
+/// Tombol "Masuk dengan Google": latar putih, garis tipis, logo G.
+class _TombolGoogle extends StatelessWidget {
+  final String teks;
+  final VoidCallback? onTap;
+
+  const _TombolGoogle({required this.teks, this.onTap});
+
+  @override
+  Widget build(BuildContext context) {
+    final w = context.wm;
+    return Tekan(
+      onTap: onTap,
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 200),
+        opacity: onTap == null ? 0.55 : 1,
+        child: Container(
+          height: 50,
+          decoration: BoxDecoration(
+            color: context.modeGelap ? w.kartu : Colors.white,
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: w.garis),
+          ),
+          child: Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              const SizedBox(
+                width: 20,
+                height: 20,
+                child: CustomPaint(painter: _LogoG()),
+              ),
+              const SizedBox(width: 10),
+              Flexible(
+                child: Text(
+                  teks,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: Huruf.isi(context, 14.5, tebal: FontWeight.w700),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Huruf "G" empat warna sederhana.
+class _LogoG extends CustomPainter {
+  const _LogoG();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final s = size.width;
+    final tebal = s * 0.2;
+    final kotak = Rect.fromLTWH(tebal / 2, tebal / 2, s - tebal, s - tebal);
+    Paint kuas(Color c) => Paint()
+      ..color = c
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = tebal;
+    const derajat = math.pi / 180;
+    // Merah (atas), kuning (kiri), hijau (bawah), biru (kanan).
+    canvas.drawArc(
+      kotak,
+      -140 * derajat,
+      100 * derajat,
+      false,
+      kuas(const Color(0xFFEA4335)),
+    );
+    canvas.drawArc(
+      kotak,
+      140 * derajat,
+      80 * derajat,
+      false,
+      kuas(const Color(0xFFFBBC05)),
+    );
+    canvas.drawArc(
+      kotak,
+      45 * derajat,
+      95 * derajat,
+      false,
+      kuas(const Color(0xFF34A853)),
+    );
+    canvas.drawArc(
+      kotak,
+      0,
+      45 * derajat,
+      false,
+      kuas(const Color(0xFF4285F4)),
+    );
+    // Palang biru ke tengah.
+    canvas.drawRect(
+      Rect.fromLTWH(s * 0.5, s * 0.5 - tebal / 2, s * 0.5, tebal),
+      Paint()..color = const Color(0xFF4285F4),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
