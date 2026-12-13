@@ -36,7 +36,13 @@ const List<Product> daftarProdukAwal = [
   // ------------------------- KERIPIK -------------------------------
   Product(
     id: 1,
-    varian: [Varian('250 g', 38000), Varian('500 g', 72000)],
+    varian: [
+      Varian('250 g', 38000),
+      Varian('500 g', 72000),
+      Varian('1 kg', 138000),
+      Varian('2 kg', 270000),
+      Varian('5 kg', 650000),
+    ],
     unggulan: true,
     urutan: 0,
     nama: 'Sanjai Balado',
@@ -58,7 +64,13 @@ const List<Product> daftarProdukAwal = [
   ),
   Product(
     id: 2,
-    varian: [Varian('250 g', 33000), Varian('500 g', 62000)],
+    varian: [
+      Varian('250 g', 33000),
+      Varian('500 g', 62000),
+      Varian('1 kg', 118000),
+      Varian('2 kg', 230000),
+      Varian('5 kg', 560000),
+    ],
     urutan: 1,
     nama: 'Sanjai Original',
     harga: 33000,
@@ -77,7 +89,12 @@ const List<Product> daftarProdukAwal = [
   ),
   Product(
     id: 3,
-    varian: [Varian('200 g', 27000), Varian('500 g', 64000)],
+    varian: [
+      Varian('200 g', 27000),
+      Varian('500 g', 64000),
+      Varian('1 kg', 122000),
+      Varian('2 kg', 238000),
+    ],
     urutan: 2,
     nama: 'Kerupuk Jangek',
     harga: 27000,
@@ -98,7 +115,12 @@ const List<Product> daftarProdukAwal = [
   // ------------------------- MAKANAN -------------------------------
   Product(
     id: 4,
-    varian: [Varian('250 g', 85000), Varian('500 g', 165000)],
+    varian: [
+      Varian('250 g', 85000),
+      Varian('500 g', 165000),
+      Varian('1 kg', 320000),
+      Varian('2 kg', 630000),
+    ],
     unggulan: true,
     urutan: 3,
     nama: 'Rendang Daging',
@@ -120,7 +142,12 @@ const List<Product> daftarProdukAwal = [
   ),
   Product(
     id: 5,
-    varian: [Varian('200 g', 70000), Varian('500 g', 170000)],
+    varian: [
+      Varian('200 g', 70000),
+      Varian('500 g', 170000),
+      Varian('1 kg', 330000),
+      Varian('2 kg', 650000),
+    ],
     urutan: 4,
     nama: 'Dendeng Batokok',
     harga: 70000,
@@ -141,7 +168,12 @@ const List<Product> daftarProdukAwal = [
   // ------------------------- MINUMAN -------------------------------
   Product(
     id: 8,
-    varian: [Varian('100 g', 28000), Varian('200 g', 52000)],
+    varian: [
+      Varian('100 g', 28000),
+      Varian('200 g', 52000),
+      Varian('500 g', 125000),
+      Varian('1 kg', 240000),
+    ],
     unggulan: true,
     urutan: 5,
     nama: 'Kawa Daun',
@@ -165,7 +197,12 @@ const List<Product> daftarProdukAwal = [
   // ------------------------- CAMILAN -------------------------------
   Product(
     id: 12,
-    varian: [Varian('200 g', 32000), Varian('400 g', 60000)],
+    varian: [
+      Varian('200 g', 32000),
+      Varian('400 g', 60000),
+      Varian('1 kg', 145000),
+      Varian('2 kg', 285000),
+    ],
     unggulan: true,
     urutan: 6,
     nama: 'Arai Pinang',
@@ -187,7 +224,12 @@ const List<Product> daftarProdukAwal = [
   ),
   Product(
     id: 7,
-    varian: [Varian('200 g', 28000), Varian('500 g', 66000)],
+    varian: [
+      Varian('200 g', 28000),
+      Varian('500 g', 66000),
+      Varian('1 kg', 128000),
+      Varian('2 kg', 250000),
+    ],
     urutan: 7,
     nama: 'Karak Kaliang',
     harga: 28000,
@@ -206,7 +248,12 @@ const List<Product> daftarProdukAwal = [
   ),
   Product(
     id: 6,
-    varian: [Varian('Isi 12', 40000), Varian('Isi 24', 76000)],
+    varian: [
+      Varian('Isi 12', 40000),
+      Varian('Isi 24', 76000),
+      Varian('Isi 36', 110000),
+      Varian('Isi 48', 145000),
+    ],
     urutan: 8,
     nama: 'Bolu Kemojo',
     harga: 40000,
@@ -228,7 +275,13 @@ const List<Product> daftarProdukAwal = [
   // ------------------------- PAKAIAN -------------------------------
   Product(
     id: 9,
-    varian: [Varian('Marun', 475000), Varian('Hitam', 475000)],
+    varian: [
+      Varian('Marun', 475000),
+      Varian('Hitam', 475000),
+      Varian('Emas', 495000),
+      Varian('Hijau Lumut', 475000),
+      Varian('Biru Dongker', 475000),
+    ],
     unggulan: true,
     urutan: 9,
     nama: 'Songket Pandai Sikek',
@@ -253,7 +306,13 @@ const List<Product> daftarProdukAwal = [
   // ------------------------- KERAJINAN -----------------------------
   Product(
     id: 13,
-    varian: [Varian('Natural', 125000), Varian('Merah', 125000)],
+    varian: [
+      Varian('Natural', 125000),
+      Varian('Merah', 125000),
+      Varian('Hijau', 125000),
+      Varian('Kuning', 125000),
+      Varian('Set isi 3', 345000),
+    ],
     unggulan: true,
     urutan: 10,
     nama: 'Anyaman Pandan',
@@ -279,6 +338,8 @@ const List<Product> daftarProdukAwal = [
       Varian('Satuan', 15000),
       Varian('Isi 3', 42000),
       Varian('Isi 6', 80000),
+      Varian('Isi 12', 150000),
+      Varian('Isi 25', 300000),
     ],
     urutan: 11,
     nama: 'Gantungan Kunci Rumah Gadang',

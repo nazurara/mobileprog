@@ -130,11 +130,80 @@ class KatalogService extends ChangeNotifier {
   // ----- Unggah data awal (sekali, oleh admin) -----
 
   void _cekUnggah() {
+    _cekVarian();
     if (_mengunggah || _sudahUnggah) return;
     if (_produkServerKosong != true) return;
     if (!ProfilService.instance.adalahAdmin) return;
     _sudahUnggah = true;
     unggahDataAwal();
+  }
+
+  // ----- Lengkapi pilihan varian (sekali per sesi, oleh admin) -----
+
+  bool _sudahCekVarian = false;
+
+  void _cekVarian() {
+    if (_sudahCekVarian) return;
+    // Cukup produk sudah termuat (cache atau server); fungsi di bawah
+    // tetap membaca langsung dari server sebelum menulis.
+    if (!_dariServer) return;
+    if (!ProfilService.instance.adalahAdmin) return;
+    _sudahCekVarian = true;
+    lengkapiVarian();
+  }
+
+  /// Menambahkan pilihan varian baru dari data awal (mis. 1 kg, 2 kg,
+  /// 5 kg) ke produk di Firestore. Varian & harga yang sudah ada (termasuk
+  /// yang diubah penjual) TIDAK diubah; hanya label yang belum ada yang
+  /// ditambahkan. Aman dipanggil berulang.
+  Future<int> lengkapiVarian() async {
+    try {
+      final db = FirebaseFirestore.instance;
+      final snap = await db
+          .collection('produk')
+          .get(const GetOptions(source: Source.server));
+      final batch = db.batch();
+      var diubah = 0;
+      for (final awal in daftarProdukAwal) {
+        final doc = snap.docs.where((d) => d.id == '${awal.id}').firstOrNull;
+        if (doc == null) continue;
+        final lama = [
+          for (final v in (doc.data()['varian'] as List? ?? const []))
+            if (v is Map) Map<String, dynamic>.from(v),
+        ];
+        final labelLama = {for (final v in lama) v['label']};
+        final baru = awal.varian
+            .where((v) => !labelLama.contains(v.label))
+            .toList();
+        if (baru.isEmpty) continue;
+        // Kalau stok diatur per varian, varian baru diberi stok awal.
+        final perVarian =
+            lama.isNotEmpty && lama.every((v) => v['stok'] != null);
+        final gabung = [
+          ...lama,
+          for (final v in baru)
+            {'label': v.label, 'harga': v.harga, if (perVarian) 'stok': 10},
+        ];
+        final termurah = gabung
+            .map((v) => (v['harga'] as num).toInt())
+            .reduce((a, b) => a < b ? a : b);
+        batch.update(db.collection('produk').doc(doc.id), {
+          'varian': gabung,
+          'harga': termurah,
+          'diperbarui': FieldValue.serverTimestamp(),
+        });
+        diubah++;
+      }
+      if (diubah > 0) {
+        await batch.commit();
+        tampilPesan('Pilihan varian baru ditambahkan ke $diubah produk.');
+      }
+      return diubah;
+    } catch (e) {
+      debugPrint('lengkapi varian: $e');
+      _sudahCekVarian = false;
+      return 0;
+    }
   }
 
   /// Mengisi koleksi "umkm" dan "produk" dengan data awal.
