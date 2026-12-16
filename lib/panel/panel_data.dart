@@ -63,14 +63,24 @@ class PanelPesanan extends ChangeNotifier {
   int hitung(StatusPesanan s) => _daftar.where((p) => p.status == s).length;
 
   /// Pendapatan (total pesanan yang tidak menunggu/dibatalkan).
-  int pendapatan({DateTime? sejak}) => _daftar
+  /// Pemasukan, sama dengan aturan Laporan: non-COD dihitung setelah
+  /// penjual mengonfirmasi (dikemas/dikirim/selesai), COD saat selesai.
+  /// [toko] = true: pendapatan toko (penjualan + ongkir - voucher, tanpa
+  /// biaya layanan aplikasi). false: total dibayar pembeli (admin).
+  int pendapatan({DateTime? sejak, bool toko = false}) => _daftar
       .where(
         (p) =>
-            p.status != StatusPesanan.menunggu &&
-            p.status != StatusPesanan.dibatalkan &&
+            (p.cod
+                ? p.status == StatusPesanan.selesai
+                : p.status == StatusPesanan.dikemas ||
+                      p.status == StatusPesanan.dikirim ||
+                      p.status == StatusPesanan.selesai) &&
             (sejak == null || !p.waktu.isBefore(sejak)),
       )
-      .fold(0, (s, p) => s + p.total);
+      .fold(
+        0,
+        (s, p) => s + (toko ? p.subtotal + p.ongkir - p.diskon : p.total),
+      );
 
   @override
   void dispose() {

@@ -213,7 +213,9 @@ class _Ringkasan extends StatelessWidget {
             KartuAngka(
               ikon: Icons.payments_outlined,
               label: 'Pendapatan bulan ini',
-              nilai: formatRupiah(pesanan.pendapatan(sejak: awalBulan)),
+              nilai: formatRupiah(
+                pesanan.pendapatan(sejak: awalBulan, toko: true),
+              ),
               warna: w.hijau,
             ),
             KartuAngka(
