@@ -140,6 +140,17 @@ class _LoginPageState extends State<LoginPage> {
         await auth.masuk(_email.text, _sandi.text);
       }
       if (!mounted) return;
+      if (_daftar) {
+        ScaffoldMessenger.of(context)
+          ..hideCurrentSnackBar()
+          ..showSnackBar(
+            SnackBar(
+              content: Text(
+                'Akun dibuat! Link verifikasi dikirim ke ${_email.text.trim()}.',
+              ),
+            ),
+          );
+      }
       _keToko();
     } on FirebaseAuthException catch (e) {
       if (!mounted) return;
@@ -191,20 +202,14 @@ class _LoginPageState extends State<LoginPage> {
   }
 
   // ----- Tata letak HP -----
-  // Tampilan klasik: foto di atas, lembar form di bawah. Tinggi foto
-  // menyesuaikan sisa layar (diukur dari tinggi form), jadi tombol
-  // terbawah tetap terlihat tanpa menggulir dan rumah gadang tetap tampak.
+  // Foto di atas, lembar form di bawah, TANPA bisa digulir di ukuran HP
+  // apa pun. Form diukur tinggi aslinya; foto mengisi sisa layar. Kalau
+  // layar terlalu pendek (atau keyboard terbuka), foto mengecil/hilang
+  // dan form diperkecil sedikit supaya tetap muat utuh.
   Widget _tataHp() {
     final w = context.wm;
-    final tinggiLayar = MediaQuery.sizeOf(context).height;
-    final lembar = _tinggiLembar ?? 560;
-    final tinggiFoto = (tinggiLayar - lembar).clamp(
-      190.0,
-      (tinggiLayar * 0.55).clamp(190.0, 460.0),
-    );
-    // Teks besar hanya kalau fotonya cukup tinggi, supaya tidak menutupi
-    // rumah gadang.
-    final adaTeks = tinggiFoto >= 330;
+    final mq = MediaQuery.of(context);
+    final keyboard = mq.viewInsets.bottom > 0;
 
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final h = _kunciLembar.currentContext?.size?.height;
@@ -214,50 +219,69 @@ class _LoginPageState extends State<LoginPage> {
       }
     });
 
-    return SingleChildScrollView(
-      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-      child: Stack(
-        children: [
-          AnimatedContainer(
-            duration: const Duration(milliseconds: 250),
-            height: tinggiFoto + 40,
-            width: double.infinity,
-            child: _FotoPembuka(ringan: !adaTeks),
-          ),
-          Padding(
-            padding: EdgeInsets.only(top: tinggiFoto),
-            child: Container(
-              key: _kunciLembar,
-              decoration: BoxDecoration(
-                color: w.latar,
-                borderRadius: const BorderRadius.vertical(
-                  top: Radius.circular(34),
-                ),
-              ),
-              child: SafeArea(
-                top: false,
-                child: Column(
-                  children: [
-                    const SizedBox(height: 16),
-                    const _BarisWajik(),
-                    Padding(
-                      padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
-                      child: _form(),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          if (adaTeks)
+    return LayoutBuilder(
+      builder: (context, c) {
+        final tinggi = c.maxHeight;
+        final asli = _tinggiLembar ?? 600;
+        // Sisakan foto minimal 170 px supaya rumah gadang tampak.
+        final fotoMin = keyboard ? 0.0 : math.min(170.0, tinggi * 0.22);
+        final tinggiLembar = math.min(asli, tinggi - fotoMin);
+        final tinggiFoto = tinggi - tinggiLembar;
+        final adaTeks = !keyboard && tinggiFoto >= 330;
+
+        return Stack(
+          children: [
             Positioned(
-              left: 22,
-              right: 22,
-              top: tinggiFoto - 130,
-              child: const _TeksPembuka(ukuran: 26),
+              left: 0,
+              right: 0,
+              top: 0,
+              height: tinggiFoto + 40,
+              child: _FotoPembuka(ringan: !adaTeks),
             ),
-        ],
-      ),
+            if (adaTeks)
+              Positioned(
+                left: 22,
+                right: 22,
+                top: tinggiFoto - 130,
+                child: const _TeksPembuka(ukuran: 26),
+              ),
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              height: tinggiLembar,
+              child: Container(
+                decoration: BoxDecoration(
+                  color: w.latar,
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(34),
+                  ),
+                ),
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.topCenter,
+                  child: SizedBox(
+                    key: _kunciLembar,
+                    width: c.maxWidth,
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const SizedBox(height: 16),
+                        const _BarisWajik(),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(22, 18, 22, 16),
+                          child: _form(),
+                        ),
+                        SizedBox(height: keyboard ? 0 : mq.padding.bottom),
+                      ],
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        );
+      },
     );
   }
 
@@ -292,12 +316,18 @@ class _LoginPageState extends State<LoginPage> {
         ),
         Expanded(
           flex: 5,
-          child: Center(
-            child: SingleChildScrollView(
+          // Tanpa gulir: form diperkecil sedikit kalau jendela pendek.
+          child: LayoutBuilder(
+            builder: (context, c) => Padding(
               padding: const EdgeInsets.symmetric(horizontal: 40, vertical: 32),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 420),
-                child: _form(),
+              child: Center(
+                child: FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: SizedBox(
+                    width: math.min(420.0, math.max(280.0, c.maxWidth - 80)),
+                    child: _form(),
+                  ),
+                ),
               ),
             ),
           ),
