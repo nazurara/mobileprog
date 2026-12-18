@@ -46,3 +46,7 @@ app.*.map.json
 
 # Widget Preview related
 .widget_preview/
+
+*.apk
+hs_err_pid*.log
+*.hprof

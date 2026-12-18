@@ -63,6 +63,10 @@ class _PembukaAplikasiState extends State<PembukaAplikasi>
   }
 
   Future<void> _mulai() async {
+    // Warna pembuka ikut pilihan Terang/Gelap di aplikasi (bukan setelan
+    // HP). Pilihan itu dibaca dulu (sekejap) sebelum animasi dimulai.
+    await TemaModel.instance.muat();
+    if (mounted) setState(() {});
     final kerja = () async {
       try {
         await widget.siapkan();
@@ -109,7 +113,12 @@ class _PembukaAplikasiState extends State<PembukaAplikasi>
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedSwitcher(
+    // Latar di belakang transisi, supaya saat berganti ke halaman berikutnya
+    // tidak sempat terlihat hitam (di web tertutup latar HTML).
+    final gelap = TemaModel.instance.gelap;
+    return ColoredBox(
+      color: gelap ? WM.gelapLatar : WM.krem,
+      child: AnimatedSwitcher(
       duration: const Duration(milliseconds: 500),
       switchInCurve: Curves.easeOutCubic,
       transitionBuilder: (anak, a) => FadeTransition(
@@ -128,19 +137,23 @@ class _PembukaAplikasiState extends State<PembukaAplikasi>
               key: const ValueKey('pembuka'),
               child: _layarPembuka(context),
             ),
+      ),
     );
   }
 
   Widget _layarPembuka(BuildContext context) {
-    // Tema belum dimuat: ikuti terang/gelap perangkat (sama dengan web).
-    final gelap = MediaQuery.platformBrightnessOf(context) == Brightness.dark;
+    // Ikut pilihan Terang/Gelap di aplikasi, bukan setelan HP.
+    final gelap = TemaModel.instance.gelap;
     final latar = gelap ? WM.gelapLatar : WM.krem;
     final logoWarna = gelap ? WM.emasMuda : null;
     final teksWarna = gelap ? WM.emasMuda : WM.teksLembut;
 
+    // SizedBox.expand: latar memenuhi seluruh layar (di Android tidak
+    // ada latar HTML di belakangnya, jadi tanpa ini sisanya hitam).
     return Material(
       color: latar,
-      child: AnimatedBuilder(
+      child: SizedBox.expand(
+        child: AnimatedBuilder(
         animation: Listenable.merge([_masuk, _keluar, _muat, _gerak]),
         builder: (context, _) {
           final t = _masuk.value;
@@ -281,6 +294,7 @@ class _PembukaAplikasiState extends State<PembukaAplikasi>
             ),
           );
         },
+        ),
       ),
     );
   }

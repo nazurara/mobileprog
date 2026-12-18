@@ -1,5 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/foundation.dart';
+import 'package:google_sign_in/google_sign_in.dart';
 
 // =====================================================================
 //  AUTH SERVICE
@@ -63,6 +64,22 @@ class AuthService extends ChangeNotifier {
   /// Google menampilkan jendela izin (nama, email, foto profil).
   /// Hasil: true = berhasil, false = dibatalkan pengguna.
   Future<bool> masukGoogle() async {
+    // Di HP Android: jendela pilih akun Google langsung di aplikasi
+    // (tanpa membuka Chrome). Kalau gagal disiapkan, pakai cara lama.
+    if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
+      try {
+        return await _masukGoogleAsli();
+      } on GoogleSignInException catch (e) {
+        const batal = {
+          GoogleSignInExceptionCode.canceled,
+          GoogleSignInExceptionCode.interrupted,
+        };
+        if (batal.contains(e.code)) return false;
+        debugPrint('google_sign_in: ${e.code} ${e.description}');
+        // lanjut ke cara lama di bawah
+      }
+    }
+
     final penyedia = GoogleAuthProvider()
       ..setCustomParameters({'prompt': 'select_account'});
     try {
@@ -86,6 +103,30 @@ class AuthService extends ChangeNotifier {
     }
   }
 
+  bool _googleSiap = false;
+
+  /// Masuk Google bawaan Android (Credential Manager), lalu ke Firebase.
+  Future<bool> _masukGoogleAsli() async {
+    final google = GoogleSignIn.instance;
+    if (!_googleSiap) {
+      // Client ID diambil otomatis dari android/app/google-services.json.
+      await google.initialize();
+      _googleSiap = true;
+    }
+    final akun = await google.authenticate();
+    final idToken = akun.authentication.idToken;
+    if (idToken == null) {
+      throw FirebaseAuthException(
+        code: 'google-tanpa-token',
+        message: 'Google tidak mengirim token. Coba lagi.',
+      );
+    }
+    await FirebaseAuth.instance.signInWithCredential(
+      GoogleAuthProvider.credential(idToken: idToken),
+    );
+    return true;
+  }
+
   Future<void> daftar({
     required String nama,
     required String email,
@@ -96,9 +137,32 @@ class AuthService extends ChangeNotifier {
       password: sandi,
     );
     await hasil.user?.updateDisplayName(nama.trim());
+    // Kirim link verifikasi ke email (gratis). Gagal kirim tidak
+    // membatalkan pendaftaran; bisa dikirim ulang dari Profil.
+    try {
+      await hasil.user?.sendEmailVerification();
+    } catch (e) {
+      debugPrint('kirim verifikasi: $e');
+    }
     await hasil.user?.reload();
     _user = FirebaseAuth.instance.currentUser;
     notifyListeners();
+  }
+
+  /// Email akun sudah diverifikasi? (Akun Google otomatis terverifikasi.)
+  bool get emailTerverifikasi => _user?.emailVerified ?? true;
+
+  /// Kirim ulang link verifikasi email.
+  Future<void> kirimVerifikasi() async {
+    await _user?.sendEmailVerification();
+  }
+
+  /// Muat ulang status akun (setelah pengguna mengklik link di email).
+  Future<bool> cekVerifikasi() async {
+    await _user?.reload();
+    _user = FirebaseAuth.instance.currentUser;
+    notifyListeners();
+    return emailTerverifikasi;
   }
 
   /// Ubah nama tampilan akun.
@@ -128,6 +192,12 @@ class AuthService extends ChangeNotifier {
       FirebaseAuth.instance.sendPasswordResetEmail(email: email.trim());
 
   Future<void> keluar() async {
+    // Supaya lain kali jendela pilih akun Google muncul lagi.
+    if (_googleSiap) {
+      try {
+        await GoogleSignIn.instance.signOut();
+      } catch (_) {}
+    }
     await FirebaseAuth.instance.signOut();
     _tamu = false;
     notifyListeners();
