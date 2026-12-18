@@ -65,9 +65,9 @@ flutter:
 # Pengaturan ikon aplikasi (dijalankan dengan: dart run flutter_launcher_icons)
 flutter_launcher_icons:
   android: true
-  ios: true
+  ios: false
   image_path: "assets/images/icon/icon.png"
-  adaptive_icon_background: "#8B1E2D"
+  adaptive_icon_background: "#FFFFFF"
   adaptive_icon_foreground: "assets/images/icon/icon_fg.png"
   web:
     generate: true

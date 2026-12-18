@@ -1,1 +1,1 @@
-{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"warnang-vzz","configurations":{"web":"1:619697711627:web:2a6dcb3af4d703a14a750e"}}}}}}
+{"flutter":{"platforms":{"dart":{"lib/firebase_options.dart":{"projectId":"warnang-vzz","configurations":{"android":"1:619697711627:android:cc2e5bbd30cd71344a750e","web":"1:619697711627:web:2a6dcb3af4d703a14a750e"}}},"android":{"default":{"projectId":"warnang-vzz","appId":"1:619697711627:android:cc2e5bbd30cd71344a750e","fileOutput":"android/app/google-services.json"}}}}}

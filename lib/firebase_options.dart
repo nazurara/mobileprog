@@ -21,10 +21,7 @@ class DefaultFirebaseOptions {
     }
     switch (defaultTargetPlatform) {
       case TargetPlatform.android:
-        throw UnsupportedError(
-          'DefaultFirebaseOptions have not been configured for android - '
-          'you can reconfigure this by running the FlutterFire CLI again.',
-        );
+        return android;
       case TargetPlatform.iOS:
         throw UnsupportedError(
           'DefaultFirebaseOptions have not been configured for ios - '
@@ -58,6 +55,14 @@ class DefaultFirebaseOptions {
     messagingSenderId: '619697711627',
     projectId: 'warnang-vzz',
     authDomain: 'warnang-vzz.firebaseapp.com',
+    storageBucket: 'warnang-vzz.firebasestorage.app',
+  );
+
+  static const FirebaseOptions android = FirebaseOptions(
+    apiKey: 'AIzaSyC7xfniWk7DXeNpJri5i4HmfQijDDOFoS0',
+    appId: '1:619697711627:android:cc2e5bbd30cd71344a750e',
+    messagingSenderId: '619697711627',
+    projectId: 'warnang-vzz',
     storageBucket: 'warnang-vzz.firebasestorage.app',
   );
 }
