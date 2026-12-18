@@ -387,6 +387,7 @@ class TemaModel extends ChangeNotifier {
     } catch (_) {
       _mode = ThemeMode.light;
     }
+    notifyListeners();
   }
 
   Future<void> atur(bool gelap) async {
